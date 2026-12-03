@@ -22,6 +22,17 @@ android {
         versionName = "0.9.0"
     }
 
+    // The debug key that signed every APK installed so far: each new build must use it,
+    // wherever it is made, or Android refuses to install it as an update.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
