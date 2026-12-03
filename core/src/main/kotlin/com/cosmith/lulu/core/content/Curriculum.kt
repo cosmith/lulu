@@ -89,6 +89,18 @@ data class Sound(
     val lowercase: String get() = grapheme
 
     override fun written(lowercase: Boolean) = if (lowercase) this.lowercase else capitals
+
+    /**
+     * The phoneme as most French speakers say it today, to tell which sounds a child
+     * cannot tell apart by ear. Most people no longer make a difference between « un »
+     * and « in » (both /ɛ̃/), and a lone « e » is said like « eu ». [ipa] keeps the
+     * textbook phoneme.
+     */
+    val heard: String get() = HEARD_AS[ipa] ?: ipa
+
+    private companion object {
+        val HEARD_AS = mapOf("œ̃" to "ɛ̃", "ə" to "ø")
+    }
 }
 
 /**

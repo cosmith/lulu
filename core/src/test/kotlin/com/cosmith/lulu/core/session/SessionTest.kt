@@ -161,6 +161,31 @@ class SessionTest {
     }
 
     @Test
+    fun unAndInAreNeverDecoysForEachOtherByEar() {
+        val known = listOf("on", "an", "in", "un", "ain", "en", "ou", "e", "eu", "a").map { Curriculum[it] }
+        var p = Progress()
+        for (s in known) p = p.introduce(s, t0)
+        for (target in listOf("un", "in", "ain", "e", "eu")) {
+            val key = CardKey(target, CardKind.ListenAndChoose)
+            var t = t0
+            repeat(5) {
+                p = p.record(key, Rating.Good, t, Judge.Tap, scheduler)
+                t = p.card(key)!!.memory.due
+            }
+            val sound = Curriculum[target]
+            repeat(20) { seed ->
+                for (card in listOf(null, p.card(key))) {
+                    val choices = SessionPlanner(profile, Random(seed)).choicesFor(sound, card, known)
+                    val same = choices.filter { it.heard == sound.heard }
+                    assertEquals(listOf(target), same.map { it.id }, choices.map { it.id }.toString())
+                }
+            }
+        }
+        assertEquals(Curriculum["in"].heard, Curriculum["un"].heard)
+        assertEquals(Curriculum["eu"].heard, Curriculum["e"].heard)
+    }
+
+    @Test
     fun solidLowerCaseCardsGetLookalikeLetters() {
         var p = Progress()
         for (id in listOf("a", "i", "u", "p", "b", "d", "t", "n")) p = p.introduce(Curriculum[id], t0)

@@ -303,7 +303,8 @@ class SessionPlanner(
      * Two choices while a card is new, three while it is settling, four once it is solid.
      * Decoys are sounds the child has met, [preferred] ones first; a solid card gets
      * look-alikes first (by sound for capitals, by shape too for lower case). When the
-     * child chooses by ear, no decoy sounds the same as the target (AU and O, C and QU).
+     * child chooses by ear, no decoy sounds the same as the target (AU and O, C and QU,
+     * and UN and IN, which most people say the same way).
      */
     fun choicesFor(
         target: Sound,
@@ -315,7 +316,7 @@ class SessionPlanner(
     ): List<Sound> {
         val count = choiceCount(card)
         val solid = count == 4
-        fun ok(s: Sound) = s.id != target.id && s.alone && !(listening && s.ipa == target.ipa)
+        fun ok(s: Sound) = s.id != target.id && s.alone && !(listening && s.heard == target.heard)
         val others = known.filter(::ok).distinctBy { it.id }
         val alike = if (lowercase) target.lowerLookalikes + target.lookalikes else target.lookalikes
         val lookalikes = if (solid) others.filter { it.id in alike }.shuffled(random) else emptyList()
@@ -323,7 +324,7 @@ class SessionPlanner(
         val rest = first.shuffled(random) + then.shuffled(random)
         // At the very start there may not be enough known sounds: borrow the next ones to come.
         val upcoming = order.filter { s -> ok(s) && others.none { it.id == s.id } }
-        val decoys = (lookalikes + rest + upcoming).distinctBy { it.ipa }.take(count - 1)
+        val decoys = (lookalikes + rest + upcoming).distinctBy { it.heard }.take(count - 1)
         return (decoys + target).shuffled(random)
     }
 
@@ -334,7 +335,7 @@ class SessionPlanner(
      * same, and three choices at most for words, which are long to read.
      */
     private fun itemChoices(target: Item, card: CardProgress, progress: Progress): List<Item> {
-        val ipa = { i: Item -> i.sounds.joinToString("") { it.ipa } }
+        val ipa = { i: Item -> i.sounds.joinToString("") { it.heard } }
         fun decodable(i: Item) = i.id != target.id && ipa(i) != ipa(target) && i.sounds.all { progress.knows(it.id) }
         val decoys: List<Item> = when (target) {
             is Syllable -> {
