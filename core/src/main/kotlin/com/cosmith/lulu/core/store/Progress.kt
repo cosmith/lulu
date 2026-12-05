@@ -213,7 +213,7 @@ data class Progress(
 
     /**
      * Brings progress saved by an older version up to date. Version 10 slowed down: the
-     * last sounds Lucie met in a rush (D, QU and M within minutes, and UN, mixed up with
+     * last sounds met in a rush on the first device (D, QU and M within minutes, and UN, mixed up with
      * IN) are taken back if they were met before that version, to come again later.
      */
     fun migrated(): Progress {
