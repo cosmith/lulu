@@ -134,7 +134,6 @@ object Curriculum {
         Sound("on", "on", "ɔ̃", SoundFamily.NasalVowel, 3, "on", lookalikes = listOf("an", "ou"), lowerLookalikes = listOf("an", "un")),
         Sound("an", "an", "ɑ̃", SoundFamily.NasalVowel, 3, "an", lookalikes = listOf("on", "in"), lowerLookalikes = listOf("on", "un")),
         Sound("in", "in", "ɛ̃", SoundFamily.NasalVowel, 3, "hein", lookalikes = listOf("un", "an")),
-        Sound("un", "un", "œ̃", SoundFamily.NasalVowel, 3, "un", lookalikes = listOf("in", "on"), lowerLookalikes = listOf("an", "on")),
         // 4. Consonnes courtes et nasales
         Sound("p", "p", "p", SoundFamily.StopOrNasal, 4, "peu", lookalikes = listOf("b", "t"), lowerLookalikes = listOf("b", "d", "qu")),
         Sound("b", "b", "b", SoundFamily.StopOrNasal, 4, "beu", lookalikes = listOf("p", "d"), lowerLookalikes = listOf("d", "p")),
@@ -144,6 +143,8 @@ object Curriculum {
         Sound("m", "m", "m", SoundFamily.StopOrNasal, 4, "meu", lookalikes = listOf("n"), lowerLookalikes = listOf("n")),
         Sound("n", "n", "n", SoundFamily.StopOrNasal, 4, "neu", lookalikes = listOf("m", "gn"), lowerLookalikes = listOf("u", "m", "r")),
         Sound("gn", "gn", "ɲ", SoundFamily.StopOrNasal, 4, "gneu", lookalikes = listOf("n"), lowerLookalikes = listOf("qu")),
+        // "un" waits until after the short consonants: rare, and said like "in" by most people.
+        Sound("un", "un", "œ̃", SoundFamily.NasalVowel, 3, "un", lookalikes = listOf("in", "on"), lowerLookalikes = listOf("an", "on")),
         // 5. Suite de la progression (Sprenger-Charolles et Dehaene)
         Sound("e", "e", "ə", SoundFamily.Vowel, 5, "e", lookalikes = listOf("eu", "e_acute")),
         Sound("z", "z", "z", SoundFamily.Continuant, 5, "zeu", lookalikes = listOf("s", "j")),

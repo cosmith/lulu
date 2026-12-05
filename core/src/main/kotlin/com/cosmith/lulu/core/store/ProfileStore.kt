@@ -37,7 +37,7 @@ class ProfileStore(private val dir: File) {
     }
 
     fun progress(profileId: String): Progress = synchronized(lock) {
-        read(progressFile(profileId), Progress.serializer()) ?: Progress()
+        read(progressFile(profileId), Progress.serializer())?.migrated() ?: Progress()
     }
 
     fun saveProgress(profileId: String, progress: Progress) = synchronized(lock) {

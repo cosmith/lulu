@@ -1,5 +1,6 @@
 package com.cosmith.lulu.ui.screens
 
+import kotlin.math.roundToInt
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -199,6 +200,11 @@ private fun LazyListScope.progressSection(profile: Profile, progress: Progress, 
                 append("${words.size} mots lus (${words.count(progress::known)} sus). ")
                 append("${progress.reviews.size} réponses en tout.")
                 if (nextNew != null) append(" Prochain son : « ${nextNew.grapheme} ».")
+                progress.readingSuccess(SessionPlanner.RECENT_READING)?.let { rate ->
+                    append(" Lecture à voix haute : ${(rate * 100).roundToInt()} % de réussite récente")
+                    if (rate < SessionPlanner.MIN_READING_SUCCESS) append(", rien de nouveau avant 80 %")
+                    append(".")
+                }
             },
             color = Lulu.Ink,
         )

@@ -18,8 +18,8 @@ android {
         applicationId = "com.cosmith.lulu"
         minSdk = 26
         targetSdk = 36
-        versionCode = 9
-        versionName = "0.9.0"
+        versionCode = 10
+        versionName = "0.10.0"
     }
 
     // The debug key that signed every APK installed so far: each new build must use it,

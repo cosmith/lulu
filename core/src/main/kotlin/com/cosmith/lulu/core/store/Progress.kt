@@ -21,9 +21,9 @@ import kotlin.random.Random
  * The ways Lulu asks about a sound. Each one is its own FSRS card, like the sides of
  * an Anki note. Capitals come first; the lower-case cards open once the capitals are solid.
  */
-enum class CardKind(val lowercase: Boolean) {
+enum class CardKind(val lowercase: Boolean, val reading: Boolean = false) {
     /** "Voir et dire": a grapheme is shown, the child says its sound. */
-    SeeAndSay(false),
+    SeeAndSay(false, reading = true),
 
     /** "Écouter et choisir": Lulu plays a sound, the child taps the matching grapheme. */
     ListenAndChoose(false),
@@ -35,7 +35,7 @@ enum class CardKind(val lowercase: Boolean) {
     ListenAndChooseLower(true),
 
     /** "Voir et dire" with the lower-case letter. */
-    SeeAndSayLower(true);
+    SeeAndSayLower(true, reading = true);
 
     companion object {
         val capitals = entries.filter { !it.lowercase }
@@ -143,9 +143,82 @@ data class Progress(
      */
     fun graduated(key: CardKey): Boolean = card(key)?.memory?.state.let { it != null && it != CardState.Learning }
 
-    /** A sound is being learned until both of its capital cards exist and have graduated. */
+    /**
+     * A sound is being learned until both of its capital cards have graduated and its
+     * "voir et dire" card has settled: in Review (not relearning after a miss) and
+     * expected to hold for at least [SOUND_SETTLED_DAYS]. Two right answers in one
+     * session are not enough: the sound must still be read on a later day.
+     */
     fun soundsInLearning(): List<String> = introduced.filter { id ->
-        CardKind.capitals.any { kind -> !graduated(CardKey(id, kind)) }
+        CardKind.capitals.any { kind -> !graduated(CardKey(id, kind)) } ||
+            !solid(CardKey(id, CardKind.SeeAndSay), SOUND_SETTLED_DAYS)
+    }
+
+    /**
+     * The reviews of [key] since its item was last met. A sound taken back and met again
+     * later starts afresh: its earlier reviews stay in the log but no longer count.
+     */
+    fun reviewsOf(key: CardKey, log: List<ReviewEntry> = reviews): List<ReviewEntry> {
+        val since = metAt(key)
+        return log.filter { it.key == key && (since == null || !it.at.isBefore(since)) }
+    }
+
+    private fun metAt(key: CardKey): Instant? = when {
+        key.kind.lowercase && key.itemId in lowercaseOn -> lowercaseOn[key.itemId]
+        key.itemId in itemsOn -> itemsOn[key.itemId]
+        else -> introducedOn[key.itemId]
+    }
+
+    /**
+     * Share of right answers among the last [count] "voir et dire" answers (reading aloud,
+     * judged by the parent), counting only cards that are in play. Null with fewer than
+     * [minimum] such answers.
+     */
+    fun readingSuccess(count: Int, minimum: Int = 5): Double? {
+        val reading = reviews.filter { r ->
+            r.key.kind.reading && card(r.key) != null && metAt(r.key)?.let { !r.at.isBefore(it) } != false
+        }.takeLast(count)
+        if (reading.size < minimum) return null
+        return reading.count { it.rating != Rating.Again }.toDouble() / reading.size
+    }
+
+    /**
+     * A reading card the child is stuck on: the last answer was missed, or two of the
+     * last five were. Such a card comes back every session until it holds.
+     */
+    fun struggling(key: CardKey): Boolean {
+        if (!key.kind.reading) return false
+        val last = reviewsOf(key).takeLast(5)
+        if (last.isEmpty()) return false
+        return last.last().rating == Rating.Again || last.count { it.rating == Rating.Again } >= 2
+    }
+
+    /**
+     * Takes back sounds the child has met: their cards, and the syllables and words that
+     * use them, are removed so that they can be met again later from scratch. The
+     * review log is kept.
+     */
+    fun forget(soundIds: Set<String>): Progress {
+        if (soundIds.none { it in introduced }) return this
+        fun usesForgotten(itemId: String) = Curriculum.item(itemId)?.sounds?.any { it.id in soundIds } == true
+        val items = itemsOn.keys.filter(::usesForgotten).toSet()
+        return copy(
+            introduced = introduced - soundIds,
+            introducedOn = introducedOn - soundIds,
+            lowercaseOn = lowercaseOn - soundIds,
+            itemsOn = itemsOn - items,
+            cards = cards.filterValues { it.key.itemId !in soundIds && it.key.itemId !in items },
+        )
+    }
+
+    /**
+     * Brings progress saved by an older version up to date. Version 10 slowed down: the
+     * last sounds Lucie met in a rush (D, QU and M within minutes, and UN, mixed up with
+     * IN) are taken back if they were met before that version, to come again later.
+     */
+    fun migrated(): Progress {
+        val rushed = TAKEN_BACK_IN_V10.filter { id -> introducedAt(id)?.isBefore(V10_RELEASE) == true }.toSet()
+        return forget(rushed)
     }
 
     /** Both capital cards are in Review and will hold for at least [days]: time for the lower case. */
@@ -274,7 +347,7 @@ data class Progress(
     }
 
     private fun replay(key: CardKey, log: List<ReviewEntry>, scheduler: FsrsScheduler): CardProgress {
-        val own = log.filter { it.key == key }.sortedBy { it.at }
+        val own = reviewsOf(key, log).sortedBy { it.at }
         var card = CardProgress(key, Memory(due = own.firstOrNull()?.at ?: Instant.EPOCH))
         for (r in own) {
             card = card.copy(
@@ -306,3 +379,10 @@ const val DESIRED_RETENTION = 0.95
 
 /** Stability (days) of "voir et dire" from which its stepping-stone cards retire. */
 const val SCAFFOLD_RETIRES_AFTER_DAYS = 7.0
+
+/** Stability (days) of "voir et dire" from which a sound no longer counts as being learned. */
+const val SOUND_SETTLED_DAYS = 2.0
+
+/** Sounds taken back by the version 10 migration, if met before it. */
+val TAKEN_BACK_IN_V10 = listOf("d", "qu", "m", "un")
+val V10_RELEASE: Instant = Instant.parse("2026-12-05T12:00:00Z")

@@ -75,6 +75,8 @@ private enum class Novelty { Sound, Syllable, Word, Lowercase }
  *      syllables of its shape are known;
  *    - the lower case of a sound whose capitals are solid, up to [LOWERCASE_PER_DAY] a day;
  * 2. cards that are due, the most overdue first;
+ * 2b. reading cards the child is stuck on (see [Progress.struggling]), once a session
+ *    even when not due yet;
  * 3. practice on items still being learned, the one seen longest ago first;
  * 4. early review of cards that are not due yet, once each;
  * 5. when all of that is used up, whatever was seen longest ago, so the session
@@ -133,6 +135,9 @@ class SessionPlanner(
         val due = open.filter { !it.memory.due.isAfter(now) }.sortedBy { it.memory.due }
         val practice = open.filter { it.memory.state != CardState.Review && it.memory.due.isAfter(now) }
             .sortedWith(seenLongestAgo)
+        // Reading cards the child is stuck on come back every session, even before they are due.
+        val stuck = open.filter { it.memory.due.isAfter(now) && it.key.id !in shown && progress.struggling(it.key) }
+            .sortedBy { it.memory.due }
         val early = open.filter { it.memory.state == CardState.Review && it.memory.due.isAfter(now) && it.key.id !in shown }
             .sortedBy { it.memory.due }
         val newThing = somethingNew(progress, now, dueNow = due.size)
@@ -145,7 +150,7 @@ class SessionPlanner(
             return newThing
         }
         due.other()?.let { return stepFor(it, progress) }
-        (practice.other() ?: early.other())?.let { return stepFor(it, progress) }
+        (stuck.other() ?: practice.other() ?: early.other())?.let { return stepFor(it, progress) }
         // Nothing else to show yet (the very first screens): meet something, but not more
         // than two in a row before asking about them.
         if (newThing != null && held.size < 2) return newThing
@@ -249,13 +254,17 @@ class SessionPlanner(
      * Something new only once what is already there holds: not while the cards waiting
      * to be reviewed would take more than [REVIEW_SHARE] of the time left (about
      * [SECONDS_PER_CARD] seconds each), not when more than [MAX_RECENT_MISSES] of the
-     * last [RECENT_ANSWERS] answers (across sessions) were missed, not right after two
+     * last [RECENT_ANSWERS] answers (across sessions) were missed, not while fewer than
+     * [MIN_READING_SUCCESS] of the last [RECENT_READING] "voir et dire" answers were right
+     * (listening is easy; reading aloud is what must hold), not right after two
      * misses in this session, and not too late in the session to be asked about it.
      */
     private fun readyForSomethingNew(progress: Progress, dueNow: Int): Boolean {
         if (timeLeft?.let { it < NO_NEW_SOUND_AT_THE_END } == true) return false
         val cardsThatFit = (timeLeft ?: DEFAULT_SESSION).seconds / SECONDS_PER_CARD
         if (dueNow > cardsThatFit * REVIEW_SHARE) return false
+        // Reading aloud is the goal: nothing new while it holds less than MIN_READING_SUCCESS.
+        if (progress.readingSuccess(RECENT_READING)?.let { it < MIN_READING_SUCCESS } == true) return false
         val recent = progress.reviews.takeLast(RECENT_ANSWERS)
         if (recent.count { it.rating == Rating.Again } > MAX_RECENT_MISSES) return false
         val thisSession = progress.reviews.filter { r -> startedAt?.let { !r.at.isBefore(it) } == true }.takeLast(4)
@@ -358,7 +367,7 @@ class SessionPlanner(
     companion object {
         /** A card this stable (in days) is solid: four choices, look-alike decoys. */
         const val SOLID_DAYS = 7.0
-        const val MAX_SOUNDS_IN_LEARNING = 3
+        const val MAX_SOUNDS_IN_LEARNING = 2
         const val MAX_SYLLABLES_IN_LEARNING = 4
         const val MAX_WORDS_IN_LEARNING = 2
         const val MAX_SHOWS_PER_CARD = 3
@@ -372,6 +381,8 @@ class SessionPlanner(
         private val DEFAULT_SESSION: Duration = Duration.ofMinutes(5)
         const val RECENT_ANSWERS = 20
         const val MAX_RECENT_MISSES = 4
+        const val RECENT_READING = 20
+        const val MIN_READING_SUCCESS = 0.8
         const val NEW_SOUND_SPACING = 4
         const val NEW_CARD_GAP = 3
         const val WARM_UP = 3
