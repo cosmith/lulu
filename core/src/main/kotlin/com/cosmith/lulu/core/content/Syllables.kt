@@ -15,8 +15,13 @@ data class Syllable(override val sounds: List<Sound>, val shape: SyllableShape) 
     override val id: String get() = Syllables.PREFIX + sounds.joinToString("-") { it.id }
     override val parts: List<Part> get() = sounds.map { Part(it) }
 
-    /** Text-to-speech reads short syllables well when given them in lower case. */
-    override val spoken: String get() = sounds.joinToString("") { it.grapheme }
+    /**
+     * Spelled so that text-to-speech reads it as one word. Letters put side by side are
+     * often spelled out letter by letter (« af » said « a, f »): a syllable that ends on
+     * a consonant gets a mute e (AF → « affe », POUL → « poule »), and the vowels that
+     * engines spell out alone get a plainer spelling (FE → « feu », FÈ → « fai »).
+     */
+    override val spoken: String get() = Syllables.spell(sounds)
 
     /** The same sounds the other way round: FOU and OUF. */
     val inverse: Syllable? get() = when (shape) {
@@ -70,6 +75,35 @@ object Syllables {
         }
         val ccv = clusters.flatMap { (a, b) -> clusterVowels.map { v -> Syllable(listOf(s(a), s(b), s(v)), SyllableShape.CCV) } }
         cv + vc + cvc + ccv
+    }
+
+    /** How text-to-speech should be given these sounds, read as one syllable. */
+    fun spell(sounds: List<Sound>): String = buildString {
+        sounds.forEachIndexed { i, sound ->
+            val next = sounds.getOrNull(i + 1)
+            val last = i == sounds.lastIndex
+            append(
+                when {
+                    // A closing consonant: doubled before a mute e where French spells it so.
+                    last && !sound.family.isVowel && i > 0 -> closing(sound, sounds[i - 1])
+                    // « fe » and « ve » get spelled out; « feu » is said like a lone e today.
+                    sound.id == "e" -> "eu"
+                    sound.id == "e_grave" -> "ai"
+                    // Before « ai », soft c and g have to be written s and j.
+                    sound.id == "c_soft" && next?.id == "e_grave" -> "s"
+                    sound.id == "g_soft" && next?.id == "e_grave" -> "j"
+                    else -> sound.grapheme
+                },
+            )
+        }
+    }
+
+    private fun closing(consonant: Sound, vowel: Sound): String = when (consonant.id) {
+        // « ille » says /ij/, « oulle » and « eulle » look odd: one l there.
+        "l" -> if (vowel.id in setOf("i", "ou", "eu")) "le" else "lle"
+        "r" -> "re"
+        "f" -> "ffe"
+        else -> consonant.grapheme + "e"
     }
 
     private val byId: Map<String, Syllable> by lazy { all.associateBy { it.id } }

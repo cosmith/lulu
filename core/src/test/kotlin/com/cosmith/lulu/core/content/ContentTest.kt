@@ -64,6 +64,25 @@ class ContentTest {
     }
 
     @Test
+    fun syllablesAreSpelledToBeReadAsOneWord() {
+        fun spoken(id: String) = Syllables.find("syl:$id")!!.spoken
+        assertEquals("affe", spoken("a-f"))
+        assertEquals("alle", spoken("a-l"))
+        assertEquals("ile", spoken("i-l"))
+        assertEquals("oure", spoken("ou-r"))
+        assertEquals("poule", spoken("p-ou-l"))
+        assertEquals("paffe", spoken("p-a-f"))
+        assertEquals("feu", spoken("f-e"))
+        assertEquals("fai", spoken("f-e_grave"))
+        assertEquals("sai", spoken("c_soft-e_grave"))
+        assertEquals("fa", spoken("f-a"))
+        assertEquals("tri", spoken("t-r-i"))
+        // Nothing ends on a bare consonant, which engines tend to spell out.
+        val bare = Syllables.all.filter { it.sounds.last().family == SoundFamily.Continuant && it.spoken.last() != 'e' }
+        assertTrue(bare.isEmpty(), bare.map { it.spoken }.toString())
+    }
+
+    @Test
     fun inversePairs() {
         val fou = Syllables.find("syl:f-ou")!!
         assertEquals("syl:ou-f", fou.inverse?.id)
