@@ -115,8 +115,11 @@ data class Sound(
  * A key word for a sound that is hard to read, with its picture: ON as in « bonbon ».
  * The picture helps the child find the sound back, and fades away once the sound is read
  * reliably (see [com.cosmith.lulu.core.store.Progress.anchorFor]).
+ *
+ * @param picture an emoji.
+ * @param phrase what Lulu says after the sound, « comme dans bonbon » by default.
  */
-data class Anchor(val word: String, val picture: String)
+data class Anchor(val word: String, val picture: String, val phrase: String = "comme dans $word")
 
 object Curriculum {
     /**
@@ -127,6 +130,8 @@ object Curriculum {
         "on" to Anchor("bonbon", "🍬"),
         "an" to Anchor("éléphant", "🐘"),
         "in" to Anchor("lapin", "🐰"),
+        // A hand showing one finger: « un », as when counting.
+        "un" to Anchor("un", "☝️", phrase = "comme quand on compte : un !"),
         "en" to Anchor("dent", "🦷"),
         "ain" to Anchor("pain", "🍞"),
         "eu" to Anchor("feu", "🔥"),

@@ -324,7 +324,7 @@ class SessionViewModel(
         val job = viewModelScope.launch {
             playing = true
             try {
-                c.sounds.say("comme dans ${anchor.word}")
+                c.sounds.say(anchor.phrase)
             } finally {
                 playing = false
             }
