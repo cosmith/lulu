@@ -127,7 +127,6 @@ object Curriculum {
         "on" to Anchor("bonbon", "🍬"),
         "an" to Anchor("éléphant", "🐘"),
         "in" to Anchor("lapin", "🐰"),
-        "un" to Anchor("un", "1️⃣"),
         "en" to Anchor("dent", "🦷"),
         "ain" to Anchor("pain", "🍞"),
         "eu" to Anchor("feu", "🔥"),
