@@ -214,7 +214,7 @@ object Words {
         w("guitare", "🎸", "gu", "i", "t", "a", "r", "(e)"),
         w("pigeon", "🐦", "p", "i", "ge", "on"),
         w("nuage", "☁️", "n", "u", "a", "ge"),
-        w("orage", "⛈️", "o", "r", "a", "ge"),
+        w("orage", "🌩️", "o", "r", "a", "ge"),
         w("bagage", "🧳", "b", "a", "g", "a", "ge"),
         w("garçon", "👦", "g", "a", "r", "c_cedil", "on"),
         w("glaçon", "🧊", "g", "l", "a", "c_cedil", "on"),
