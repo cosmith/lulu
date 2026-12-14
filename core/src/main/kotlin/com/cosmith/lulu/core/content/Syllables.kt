@@ -54,18 +54,24 @@ object Syllables {
 
     /** Consonants that can start a syllable: every consonant of the progression but gn, plus soft c and g. */
     private val onsets: List<Sound> =
-        Curriculum.sounds.filter { !it.family.isVowel && it.id != "gn" } + Curriculum.contextual
+        Curriculum.sounds.filter { !it.family.isVowel && it.id !in setOf("gn", "ss", "gu", "ge", "c_cedil") } +
+            Curriculum.contextual.filter { it.id != "s_z" }
+
+    /** GU and Ç open syllables too (GUI, ÇA), but only consonant-vowel ones. */
+    private val openOnsetsOnly: List<Sound> = listOf("gu", "c_cedil").map(Curriculum::get)
 
     fun fits(consonant: String, vowel: String): Boolean = when (consonant) {
         "c", "g" -> vowel in setOf("a", "o", "u", "ou", "on", "an", "oi", "au")
         "c_soft", "g_soft" -> vowel in setOf("e", "e_acute", "e_grave", "i")
         "qu" -> vowel !in setOf("u", "ou", "au")
+        "gu" -> vowel in setOf("e", "e_acute", "i")
+        "c_cedil" -> vowel in setOf("a", "o", "u", "ou", "on", "an")
         else -> true
     }
 
     val all: List<Syllable> by lazy {
         val s = Curriculum::get
-        val cv = onsets.flatMap { c -> openVowels.filter { fits(c.id, it) }.map { v -> Syllable(listOf(c, s(v)), SyllableShape.CV) } }
+        val cv = (onsets + openOnsetsOnly).flatMap { c -> openVowels.filter { fits(c.id, it) }.map { v -> Syllable(listOf(c, s(v)), SyllableShape.CV) } }
         val vc = closedVowels.flatMap { v -> finals.map { c -> Syllable(listOf(s(v), s(c)), SyllableShape.VC) } }
         val cvc = onsets.filter { it.alone }.flatMap { c ->
             // Not the same consonant on both sides (LAL, RAR): odd to read and to hear.

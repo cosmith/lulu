@@ -5,6 +5,7 @@ package com.cosmith.lulu.core.store
 import com.cosmith.lulu.core.content.Anchor
 import com.cosmith.lulu.core.content.Curriculum
 import com.cosmith.lulu.core.content.Item
+import com.cosmith.lulu.core.content.Rule
 import com.cosmith.lulu.core.content.Word
 import com.cosmith.lulu.core.content.Words
 import com.cosmith.lulu.core.content.Sound
@@ -300,6 +301,8 @@ data class Progress(
     fun meet(item: Item, at: Instant): Progress {
         if (item is Sound) return introduce(item, at)
         if (item.id in itemsOn) return this
+        // A rule is only shown: the syllables and words after it ask about it.
+        if (item is Rule) return copy(itemsOn = itemsOn + (item.id to at))
         val key = CardKey(item.id, if (item is Word) CardKind.SeeAndSay else CardKind.ListenAndChoose)
         return copy(
             itemsOn = itemsOn + (item.id to at),

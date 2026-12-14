@@ -52,10 +52,14 @@ object Words {
 
     fun isCluster(a: Sound, b: Sound): Boolean = (a.grapheme + b.grapheme) in clusterPairs && b.id in setOf("l", "r")
 
-    /** Parts are sound ids; letters in parentheses are silent. */
+    /** Parts are sound ids; letters in parentheses are silent; « m=mm » is the sound m written mm. */
     private fun w(text: String, picture: String, vararg parts: String): Word {
         val built = parts.map { p ->
-            if (p.startsWith("(")) Part(null, p.removeSurrounding("(", ")")) else Part(Curriculum[p])
+            when {
+                p.startsWith("(") -> Part(null, p.removeSurrounding("(", ")"))
+                "=" in p -> Part(Curriculum[p.substringBefore("=")], spelling = p.substringAfter("="))
+                else -> Part(Curriculum[p])
+            }
         }
         val word = Word(text, built, picture)
         require(word.written(lowercase = true) == text) { "$text is spelled ${word.written(true)}" }
@@ -151,6 +155,35 @@ object Words {
         w("zèbre", "🦓", "z", "e_grave", "b", "r", "(e)"),
         w("citron", "🍋", "c_soft", "i", "t", "r", "on"),
         w("glace", "🍦", "g", "l", "a", "c_soft", "(e)"),
+        w("tigre", "🐯", "t", "i", "g", "r", "(e)"),
+        // É, È and S written otherwise
+        w("nez", "👃", "n", "ez"),
+        w("panier", "🧺", "p", "a", "n", "i", "er"),
+        w("rocher", "🪨", "r", "o", "ch", "er"),
+        w("jouet", "🧸", "j", "ou", "et"),
+        w("poulet", "🍗", "p", "ou", "l", "et"),
+        w("fête", "🎉", "f", "e_circ", "t", "(e)"),
+        w("forêt", "🌲", "f", "o", "r", "e_circ", "(t)"),
+        w("neige", "❄️", "n", "ei", "g_soft", "(e)"),
+        w("baleine", "🐋", "b", "a", "l", "ei", "n", "(e)"),
+        w("poisson", "🐟", "p", "oi", "ss", "on"),
+        w("tasse", "🍵", "t", "a", "ss", "(e)"),
+        w("rose", "🌹", "r", "o", "s_z", "(e)"),
+        w("maison", "🏠", "m", "ai", "s_z", "on"),
+        w("valise", "🧳", "v", "a", "l", "i", "s_z", "(e)"),
+        w("fraise", "🍓", "f", "r", "ai", "s_z", "(e)"),
+        w("cerise", "🍒", "c_soft", "e", "r", "i", "s_z", "(e)"),
+        // Double consonants: one sound
+        w("pomme", "🍎", "p", "o", "m=mm", "(e)"),
+        w("balle", "⚽", "b", "a", "l=ll", "(e)"),
+        w("bulle", "🫧", "b", "u", "l=ll", "(e)"),
+        w("patte", "🐾", "p", "a", "t=tt", "(e)"),
+        w("carotte", "🥕", "c", "a", "r", "o", "t=tt", "(e)"),
+        // G and C that keep or change their sound
+        w("guitare", "🎸", "gu", "i", "t", "a", "r", "(e)"),
+        w("pigeon", "🐦", "p", "i", "ge", "on"),
+        w("garçon", "👦", "g", "a", "r", "c_cedil", "on"),
+        w("glaçon", "🧊", "g", "l", "a", "c_cedil", "on"),
     )
 
     private val byId = all.associateBy { it.id }

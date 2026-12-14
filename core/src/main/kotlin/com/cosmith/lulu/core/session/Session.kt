@@ -2,6 +2,8 @@ package com.cosmith.lulu.core.session
 
 import com.cosmith.lulu.core.content.Curriculum
 import com.cosmith.lulu.core.content.Item
+import com.cosmith.lulu.core.content.Rule
+import com.cosmith.lulu.core.content.Rules
 import com.cosmith.lulu.core.content.Sound
 import com.cosmith.lulu.core.content.SoundFamily
 import com.cosmith.lulu.core.content.Syllable
@@ -58,7 +60,7 @@ sealed interface Step {
 }
 
 /** The kinds of new things a session can bring. */
-private enum class Novelty { Sound, Syllable, Word, Lowercase }
+private enum class Novelty { Sound, Rule, Syllable, Word, Lowercase }
 
 /**
  * Chooses the cards of one session, one at a time, from the child's progress and the
@@ -71,6 +73,8 @@ private enum class Novelty { Sound, Syllable, Word, Lowercase }
  *    see [readyForSomethingNew]). The kinds take turns among those allowed:
  *    - a sound, up to [NEW_SOUNDS_PER_DAY] a day while fewer than
  *      [MAX_SOUNDS_IN_LEARNING] are being learned;
+ *    - a rule (S between vowels, soft C and G) once its sounds are known, before the
+ *      syllables and words that need it;
  *    - a syllable made of known sounds, up to [SYLLABLES_PER_DAY] a day: CV first, then
  *      inverse pairs (VC), CVC and CCV as the earlier shapes settle;
  *    - a word made of known sounds, up to [WORDS_PER_DAY] a day, once enough
@@ -176,6 +180,7 @@ class SessionPlanner(
         val lastSound = progress.introduced.mapNotNull { progress.introducedAt(it) }.maxOrNull() ?: Instant.MIN
         val options = listOfNotNull(
             newSound(progress, today)?.let { Triple(Novelty.Sound, lastSound, Step.Meet(it)) },
+            newRule(progress)?.let { Triple(Novelty.Rule, progress.itemsOn.last(Rules.PREFIX), Step.Meet(it, lowercase(it.changed, progress))) },
             newSyllable(progress)?.takeIf { progress.itemsOn.countToday(Syllables.PREFIX) < SYLLABLES_PER_DAY }
                 ?.let { Triple(Novelty.Syllable, progress.itemsOn.last(Syllables.PREFIX), Step.Meet(it, lowercase(it, progress))) },
             newWord(progress)?.takeIf { progress.itemsOn.countToday(Words.PREFIX) < WORDS_PER_DAY }
@@ -202,6 +207,17 @@ class SessionPlanner(
         sound.family == SoundFamily.NasalVowel && progress.introducedSounds().any {
             it.family == SoundFamily.NasalVowel && it.id != sound.id && !progress.readingSolid(it.id, NASAL_SETTLED_DAYS)
         }
+
+    /**
+     * The next rule (S between vowels, soft C and G): shown once the sounds it stands
+     * between are known, before any syllable or word that needs it.
+     */
+    private fun newRule(progress: Progress): Rule? =
+        Rules.all.firstOrNull { it.id !in progress.itemsOn && progress.knows(it.sound.id) }
+
+    /** A sound can be read in syllables and words once its rule, if it has one, was shown. */
+    private fun readable(sound: Sound, progress: Progress): Boolean =
+        progress.knows(sound.id) && Rules.forSound(sound.id)?.let { it.id in progress.itemsOn } != false
 
     private fun newLowercase(progress: Progress): Sound? = progress.introducedSounds().firstOrNull {
         it.id !in progress.lowercaseOn && progress.capitalsSolid(it.id, SOLID_DAYS)
@@ -235,7 +251,7 @@ class SessionPlanner(
         val metSyllables = met.keys.mapNotNull { Syllables.find(it) }
         val shapes = unlockedShapes(progress)
         val candidates = Syllables.all.filter { s ->
-            s.id !in met && s.shape in shapes && s.sounds.all { progress.knows(it.id) } &&
+            s.id !in met && s.shape in shapes && s.sounds.all { readable(it, progress) } &&
                 (s.shape != SyllableShape.VC || s.inverse?.id in met)
         }
         if (candidates.isEmpty()) return null
@@ -257,7 +273,7 @@ class SessionPlanner(
             WordShape.Cluster -> (known[SyllableShape.CCV] ?: 0) >= WORDS_AFTER_SHAPE
         }
         return Words.all.filter { w ->
-            w.id !in progress.itemsOn && allowed(w.shape) && w.sounds.all { progress.knows(it.id) }
+            w.id !in progress.itemsOn && allowed(w.shape) && w.sounds.all { readable(it, progress) }
         }.minWithOrNull(compareBy({ it.shape.ordinal }, { it.sounds.size }))
     }
 
@@ -362,14 +378,16 @@ class SessionPlanner(
                 val pool = Syllables.all.filter { it.shape == target.shape && decodable(it) }
                 val inverse = target.inverse?.takeIf { decodable(it) }
                 val close = pool.filter { it.sounds.first() == target.sounds.first() || it.sounds.last() == target.sounds.last() }
-                listOfNotNull(inverse) + close.shuffled(random) + pool.shuffled(random)
+                // The same letter saying another sound first: CA for CE, GO for GI.
+                val sameLetter = pool.filter { it.sounds.first() != target.sounds.first() && it.written(true).first() == target.written(true).first() }
+                sameLetter.shuffled(random).take(1) + listOfNotNull(inverse) + close.shuffled(random) + pool.shuffled(random)
             }
             is Word -> {
                 val pool = Words.all.filter(::decodable)
                 val close = pool.filter { w -> w.sounds.first() == target.sounds.first() || w.sounds.last() == target.sounds.last() }
                 close.shuffled(random) + pool.shuffled(random)
             }
-            is Sound -> emptyList()
+            is Sound, is Rule -> emptyList()
         }
         val count = if (target is Word) minOf(3, choiceCount(card)) else choiceCount(card)
         return (decoys.distinctBy(ipa).take(count - 1) + target).shuffled(random)

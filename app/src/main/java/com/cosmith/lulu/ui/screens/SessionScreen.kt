@@ -54,6 +54,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.cosmith.lulu.AppContainer
 import com.cosmith.lulu.core.content.Item
 import com.cosmith.lulu.core.content.Sound
+import com.cosmith.lulu.core.content.Rule
 import com.cosmith.lulu.core.content.Syllable
 import com.cosmith.lulu.core.session.Step
 import com.cosmith.lulu.core.store.Profile
@@ -134,6 +135,7 @@ internal fun SessionContent(state: SessionViewModel, mascotColor: Color, look: M
                 when {
                     state.finished -> Finished(state.cardsDone > 0, mascotColor, look, state.jumpKey, onExit)
                     step is Step.Meet && step.item is Syllable -> Blending(step.item as Syllable, step.lowercase, state)
+                    step is Step.Meet && step.item is Rule -> RuleExamples(step.item as Rule, step.lowercase, state)
                     step is Step.Meet -> BigItem(step.item, step.lowercase, state, onTap = state::onSpeaker, withCapital = step.lowercase)
                     step is Step.SeeAndSay -> BigItem(step.item, step.lowercase, state, onTap = state::onSpeaker)
                     step is Step.ListenAndChoose -> Choices(step.item, step.choices, step.lowercase, state) {
@@ -326,6 +328,32 @@ private fun Blending(syllable: Syllable, lowercase: Boolean, state: SessionViewM
                     style = style.copy(fontSize = size, lineHeight = size),
                     modifier = Modifier.graphicsLayer { scaleX = grow; scaleY = grow },
                 )
+            }
+        }
+    }
+}
+
+/**
+ * A rule: two words side by side, each with its picture, the letter that changes its
+ * sound in both (S in SAPIN and in ROSE). The word Lulu is saying grows.
+ */
+@Composable
+private fun RuleExamples(rule: Rule, lowercase: Boolean, state: SessionViewModel) {
+    Row(
+        Modifier.fillMaxSize().padding(horizontal = 12.dp).bouncyClick(pressedScale = 0.96f, onClick = state::onSpeaker),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        listOf(rule.usual, rule.changed).forEachIndexed { i, word ->
+            val lit = state.blendPart == i
+            val grow by animateFloatAsState(if (lit) 1.12f else 1f, spring(dampingRatio = 0.4f), label = "rule")
+            val faded = state.blendPart != null && !lit
+            Column(
+                Modifier.weight(1f).fillMaxHeight(0.8f).graphicsLayer { scaleX = grow; scaleY = grow; alpha = if (faded) 0.45f else 1f },
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Grapheme(word.picture, Color.Black, Modifier.weight(1f).fillMaxWidth(), fill = 0.75f)
+                Grapheme(itemText(word, lowercase), Modifier.weight(1f).fillMaxWidth())
             }
         }
     }

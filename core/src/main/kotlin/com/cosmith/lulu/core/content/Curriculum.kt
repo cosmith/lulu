@@ -39,14 +39,20 @@ sealed interface Item {
     val sounds: List<Sound> get() = parts.mapNotNull { it.sound }
 }
 
-/** One part of an item: a sound, or letters that are not pronounced (the t of "lit"). */
-data class Part(val sound: Sound?, val silent: String? = null) {
+/**
+ * One part of an item: a sound, or letters that are not pronounced (the t of "lit").
+ * [spelling] writes a sound otherwise than its grapheme: a double consonant, the MM of
+ * « pomme », is one sound.
+ */
+data class Part(val sound: Sound?, val silent: String? = null, val spelling: String? = null) {
     init {
         require((sound == null) != (silent == null)) { "a part is a sound or silent letters" }
     }
 
-    fun written(lowercase: Boolean): String =
-        sound?.written(lowercase) ?: silent!!.let { if (lowercase) it else it.uppercase(Locale.FRENCH) }
+    fun written(lowercase: Boolean): String {
+        val letters = spelling ?: silent ?: return sound!!.written(lowercase)
+        return if (lowercase) letters else letters.uppercase(Locale.FRENCH)
+    }
 }
 
 /**
@@ -108,7 +114,7 @@ data class Sound(
  * September 2025: the most regular and most frequent correspondences first, and
  * two-letter sounds like "ou" and "ch" early. Level 5 follows the rest of the
  * Sprenger-Charolles and Dehaene progression (Éduscol, 2017): e, z, hard c and g,
- * oi, au and eau, è, ai, en, ain, then the other spellings of nasal vowels (ein, aim, am, em, om, im, um) and oin;
+ * oi, au and eau, è, ai, en, ain, then er, ez, et, ê, ei, ss, gu, ge, ç, then the other spellings of nasal vowels (ein, aim, am, em, om, im, um) and oin;
  * soft c and g come through syllables and words.
  * Syllables (level 6) and words (level 7) are in [Syllables] and [Words].
  */
@@ -152,7 +158,7 @@ object Curriculum {
         "d" to Anchor("dé", "🎲"),
         "qu" to Anchor("requin", "🦈"),
         "m" to Anchor("mouton", "🐑"),
-        "n" to Anchor("nez", "👃"),
+        "n" to Anchor("nuage", "☁️"),
         "gn" to Anchor("champignon", "🍄"),
         // A hand showing one finger: « un », as when counting.
         "un" to Anchor("un", "☝️", phrase = "comme quand on compte : un !"),
@@ -167,6 +173,15 @@ object Curriculum {
         "ai" to Anchor("lait", "🥛"),
         "en" to Anchor("dent", "🦷"),
         "ain" to Anchor("pain", "🍞"),
+        "er" to Anchor("panier", "🧺"),
+        "ez" to Anchor("nez", "👃"),
+        "et" to Anchor("jouet", "🧸"),
+        "e_circ" to Anchor("fête", "🎉"),
+        "ei" to Anchor("neige", "❄️"),
+        "ss" to Anchor("poisson", "🐟"),
+        "gu" to Anchor("guitare", "🎸"),
+        "ge" to Anchor("pigeon", "🐦"),
+        "c_cedil" to Anchor("garçon", "👦"),
         "ein" to Anchor("peinture", "🎨"),
         "aim" to Anchor("faim", "😋", phrase = "comme dans : j'ai faim !"),
         "am" to Anchor("jambe", "🦵"),
@@ -227,6 +242,18 @@ object Curriculum {
         Sound("ai", "ai", "ɛ", SoundFamily.Vowel, 5, "est", lookalikes = listOf("e_grave", "oi"), voice = "e_grave"),
         Sound("en", "en", "ɑ̃", SoundFamily.NasalVowel, 5, "en", lookalikes = listOf("an", "on", "un"), lowerLookalikes = listOf("an", "on"), voice = "an"),
         Sound("ain", "ain", "ɛ̃", SoundFamily.NasalVowel, 5, "hein", lookalikes = listOf("in", "an", "ai"), voice = "in"),
+        // É, È et S écrits autrement, et les écritures de G et C qui changent leur son.
+        Sound("er", "er", "e", SoundFamily.Vowel, 5, "et", lookalikes = listOf("e_acute", "ez", "et"), voice = "e_acute"),
+        Sound("ez", "ez", "e", SoundFamily.Vowel, 5, "et", lookalikes = listOf("e_acute", "er", "et"), voice = "e_acute"),
+        // A final « et » says /ɛ/: jouet, poulet.
+        Sound("et", "et", "ɛ", SoundFamily.Vowel, 5, "est", lookalikes = listOf("e_grave", "er", "ez"), voice = "e_grave"),
+        Sound("e_circ", "ê", "ɛ", SoundFamily.Vowel, 5, "est", lookalikes = listOf("e_grave", "e_acute", "e"), voice = "e_grave"),
+        Sound("ei", "ei", "ɛ", SoundFamily.Vowel, 5, "est", lookalikes = listOf("ai", "e_grave", "eu"), voice = "e_grave"),
+        Sound("ss", "ss", "s", SoundFamily.Continuant, 5, "ceux", lookalikes = listOf("s", "z"), voice = "s"),
+        // GU and GE keep G hard before e, i and soft before a, o; Ç keeps C soft.
+        Sound("gu", "gu", "g", SoundFamily.StopOrNasal, 5, "gueu", lookalikes = listOf("g", "qu"), voice = "g"),
+        Sound("ge", "ge", "ʒ", SoundFamily.Continuant, 5, "jeu", lookalikes = listOf("j", "g"), voice = "j"),
+        Sound("c_cedil", "ç", "s", SoundFamily.Continuant, 5, "ceux", lookalikes = listOf("c", "s"), voice = "s"),
         // Les autres écritures des voyelles nasales, et OIN. AM, EM, OM, IM, UM : un M devant B ou P.
         Sound("ein", "ein", "ɛ̃", SoundFamily.NasalVowel, 5, "hein", lookalikes = listOf("ain", "in", "en"), voice = "in"),
         Sound("aim", "aim", "ɛ̃", SoundFamily.NasalVowel, 5, "hein", lookalikes = listOf("ain", "am", "im"), voice = "in"),
@@ -239,17 +266,20 @@ object Curriculum {
     )
 
     /**
-     * c and g before e, é, è, i: soft, like s and j. They have no card of their own;
-     * the child meets them in syllables (CE, GI) and words (citron, girafe) once hard
-     * c and g, and s and j, are known.
+     * c and g before e, é, è, i: soft, like s and j; s between two vowels: like z. They
+     * have no card of their own: a rule screen shows them ([Rules]), then the child meets
+     * them in syllables (CE, GI) and words (citron, girafe, rose) once the sounds they
+     * stand between are known.
      */
     val contextual: List<Sound> = listOf(
         Sound("c_soft", "c", "s", SoundFamily.Continuant, 5, "ceux", voice = "s", alone = false),
         Sound("g_soft", "g", "ʒ", SoundFamily.Continuant, 5, "jeu", voice = "j", alone = false),
+        // S between two vowels says /z/: rose, maison.
+        Sound("s_z", "s", "z", SoundFamily.Continuant, 5, "zeu", voice = "z", alone = false),
     )
 
     /** What a contextual sound needs the child to know first. */
-    val prerequisites: Map<String, List<String>> = mapOf("c_soft" to listOf("c", "s"), "g_soft" to listOf("g", "j"))
+    val prerequisites: Map<String, List<String>> = mapOf("c_soft" to listOf("c", "s"), "g_soft" to listOf("g", "j"), "s_z" to listOf("s", "z"))
 
     private val byId = (sounds + contextual).associateBy { it.id }
 
@@ -261,6 +291,7 @@ object Curriculum {
     fun item(id: String): Item? = when {
         id.startsWith(Syllables.PREFIX) -> Syllables.find(id)
         id.startsWith(Words.PREFIX) -> Words.find(id)
+        id.startsWith(Rules.PREFIX) -> Rules.find(id)
         else -> find(id)
     }
 
@@ -291,7 +322,7 @@ object Curriculum {
         val third = plain.getOrNull(2)
         // "Aïcha": the diaeresis splits the letters.
         if (name.getOrNull(1) in setOf('ï', 'ë', 'ü')) return sounds.firstOrNull { it.grapheme == plain.take(1) && it.id != "e" }
-        val digraph = sounds.firstOrNull { it.grapheme.length == 2 && it.grapheme == twoLetters }
+        val digraph = sounds.firstOrNull { it.grapheme.length == 2 && it.grapheme == twoLetters && it.id !in NOT_INITIAL }
         val digraphHolds = when (digraph?.family) {
             null -> false
             SoundFamily.NasalVowel -> third == null || third !in "aeiouyhnm"
@@ -310,4 +341,7 @@ object Curriculum {
         Normalizer.normalize(s, Normalizer.Form.NFD).replace(Regex("\\p{M}"), "")
 
     private const val INITIAL_SLOT = 2
+
+    /** Spellings that make their sound at the end of a word or before a, o, never at the start of a name (Eric, Ethan, Gérard). */
+    private val NOT_INITIAL = setOf("er", "ez", "et", "ei", "ge", "ss")
 }

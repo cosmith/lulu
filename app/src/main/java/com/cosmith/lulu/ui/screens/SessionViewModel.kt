@@ -11,6 +11,7 @@ import com.cosmith.lulu.AppContainer
 import com.cosmith.lulu.core.content.Anchor
 import com.cosmith.lulu.core.content.Curriculum
 import com.cosmith.lulu.core.content.Item
+import com.cosmith.lulu.core.content.Rule
 import com.cosmith.lulu.core.content.Sound
 import com.cosmith.lulu.core.content.Syllable
 import com.cosmith.lulu.core.content.Word
@@ -155,6 +156,10 @@ class SessionViewModel(
                 blended = item !is Syllable
                 launchStep {
                     delay(450)
+                    if (item is Rule) {
+                        playRule(item)
+                        return@launchStep
+                    }
                     if (item is Syllable) {
                         // Each sound on its own, then together: « L… A… LA ».
                         for ((i, part) in item.sounds.withIndex()) {
@@ -202,7 +207,12 @@ class SessionViewModel(
         if (s is Step.SeeAndSay) heardSoundFirst = true
         val anchor = (s as? Step.SeeAndSay)?.let { progress.anchorFor(it.key) }
             ?: ((s as? Step.Meet)?.item as? Sound)?.let(Curriculum::anchorAtMeeting)
+        val rule = (s as? Step.Meet)?.item as? Rule
         viewModelScope.launch {
+            if (rule != null) {
+                playRule(rule)
+                return@launch
+            }
             playSound(s.item)
             if (anchor != null) showAnchor(anchor)
         }
@@ -314,6 +324,18 @@ class SessionViewModel(
         c.tones.soft()
         shakeKey++
         mood = Mood.Encourage
+    }
+
+    /** A rule: « sapin », then « rose », then « Entre deux voyelles, le S fait zzz. » */
+    private suspend fun playRule(rule: Rule) {
+        for ((i, word) in listOf(rule.usual, rule.changed).withIndex()) {
+            blendPart = i
+            playSound(word)
+            delay(500)
+        }
+        blendPart = 1
+        playSound(rule)
+        blendPart = null
     }
 
     /** Shows the key word's picture and says « comme dans bonbon ». */
