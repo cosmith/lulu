@@ -180,12 +180,12 @@ object Curriculum {
         "ei" to Anchor("neige", "❄️"),
         "ss" to Anchor("poisson", "🐟"),
         "gu" to Anchor("guitare", "🎸"),
-        "ge" to Anchor("pigeon", "🐦"),
+        "ge" to Anchor("orage", "⛈️"),
         "c_cedil" to Anchor("garçon", "👦"),
         "ein" to Anchor("peinture", "🎨"),
         "aim" to Anchor("faim", "😋", phrase = "comme dans : j'ai faim !"),
         "am" to Anchor("jambe", "🦵"),
-        "em" to Anchor("tempête", "⛈️"),
+        "em" to Anchor("décembre", "🎅"),
         "om" to Anchor("pompier", "🚒"),
         "im" to Anchor("imprimante", "🖨️"),
         "um" to Anchor("parfum", "🧴"),
@@ -251,7 +251,7 @@ object Curriculum {
         Sound("e_circ", "ê", "ɛ", SoundFamily.Vowel, 5, "est", lookalikes = listOf("e_grave", "e_acute", "e"), voice = "e_grave"),
         Sound("ei", "ei", "ɛ", SoundFamily.Vowel, 5, "est", lookalikes = listOf("ai", "e_grave", "eu"), voice = "e_grave"),
         Sound("ss", "ss", "s", SoundFamily.Continuant, 5, "ceux", lookalikes = listOf("s", "z"), voice = "s"),
-        // GU and GE keep G hard before e, i and soft before a, o; Ç keeps C soft.
+        // GU keeps G hard before e, i; GE says /ʒ/ (orage, nuage, pigeon); Ç keeps C soft.
         Sound("gu", "gu", "g", SoundFamily.StopOrNasal, 5, "gueu", lookalikes = listOf("g", "qu"), voice = "g"),
         Sound("ge", "ge", "ʒ", SoundFamily.Continuant, 5, "jeu", lookalikes = listOf("j", "g"), voice = "j"),
         Sound("c_cedil", "ç", "s", SoundFamily.Continuant, 5, "ceux", lookalikes = listOf("c", "s"), voice = "s"),
