@@ -98,6 +98,12 @@ class SoundBank(private val context: Context) {
         }
     }
 
+    /** Says a short sentence with text-to-speech and returns when it is over. */
+    suspend fun say(text: String) {
+        stop()
+        withTimeoutOrNull(MAX_PLAY_MS) { speak(text) }
+    }
+
     fun stop() {
         player?.runCatching { stop(); release() }
         player = null

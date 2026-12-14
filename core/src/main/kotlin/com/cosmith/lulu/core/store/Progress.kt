@@ -2,6 +2,7 @@
 
 package com.cosmith.lulu.core.store
 
+import com.cosmith.lulu.core.content.Anchor
 import com.cosmith.lulu.core.content.Curriculum
 import com.cosmith.lulu.core.content.Item
 import com.cosmith.lulu.core.content.Word
@@ -215,11 +216,25 @@ data class Progress(
      * Brings progress saved by an older version up to date. Version 10 slowed down: the
      * last sounds met in a rush on the first device (D, QU and M within minutes, and UN, mixed up with
      * IN) are taken back if they were met before that version, to come again later.
+     * Version 12 takes back ON, AN and IN, met the same day and still mixed up when read
+     * three weeks later: they come again one at a time, each with its key word.
      */
     fun migrated(): Progress {
         val rushed = TAKEN_BACK_IN_V10.filter { id -> introducedAt(id)?.isBefore(V10_RELEASE) == true }.toSet()
-        return forget(rushed)
+        val nasals = TAKEN_BACK_IN_V12.filter { id -> introducedAt(id)?.isBefore(V12_RELEASE) == true }.toSet()
+        return forget(rushed + nasals)
     }
+
+    /** The sound's "voir et dire" card is in Review and will hold for at least [days]. */
+    fun readingSolid(soundId: String, days: Double): Boolean = solid(CardKey(soundId, CardKind.SeeAndSay), days)
+
+    /**
+     * The key word to show with a reading card ([Curriculum.anchors]), as help after a
+     * miss or when the child asks to hear the sound. It fades away once the card is
+     * solid ([ANCHOR_FADES_AFTER_DAYS]), and comes back if the card is forgotten.
+     */
+    fun anchorFor(key: CardKey): Anchor? =
+        Curriculum.anchors[key.itemId]?.takeIf { key.kind.reading && !solid(key, ANCHOR_FADES_AFTER_DAYS) }
 
     /** Both capital cards are in Review and will hold for at least [days]: time for the lower case. */
     fun capitalsSolid(soundId: String, days: Double): Boolean =
@@ -386,3 +401,13 @@ const val SOUND_SETTLED_DAYS = 2.0
 /** Sounds taken back by the version 10 migration, if met before it. */
 val TAKEN_BACK_IN_V10 = listOf("d", "qu", "m", "un")
 val V10_RELEASE: Instant = Instant.parse("2026-12-05T12:00:00Z")
+
+/** Sounds taken back by the version 12 migration, if met before it. */
+val TAKEN_BACK_IN_V12 = listOf("on", "an", "in")
+val V12_RELEASE: Instant = Instant.parse("2026-12-14T00:00:00Z")
+
+/** Stability (days) of a reading card from which its key word is no longer shown. */
+const val ANCHOR_FADES_AFTER_DAYS = 7.0
+
+/** Stability (days) of a nasal vowel's reading card before the next nasal vowel comes. */
+const val NASAL_SETTLED_DAYS = 7.0

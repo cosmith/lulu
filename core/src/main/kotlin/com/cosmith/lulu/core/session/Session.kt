@@ -3,6 +3,7 @@ package com.cosmith.lulu.core.session
 import com.cosmith.lulu.core.content.Curriculum
 import com.cosmith.lulu.core.content.Item
 import com.cosmith.lulu.core.content.Sound
+import com.cosmith.lulu.core.content.SoundFamily
 import com.cosmith.lulu.core.content.Syllable
 import com.cosmith.lulu.core.content.SyllableShape
 import com.cosmith.lulu.core.content.Syllables
@@ -15,6 +16,7 @@ import com.cosmith.lulu.core.store.CardKey
 import com.cosmith.lulu.core.store.CardKind
 import com.cosmith.lulu.core.store.CardProgress
 import com.cosmith.lulu.core.store.Profile
+import com.cosmith.lulu.core.store.NASAL_SETTLED_DAYS
 import com.cosmith.lulu.core.store.Progress
 import java.time.Duration
 import java.time.Instant
@@ -185,12 +187,21 @@ class SessionPlanner(
     }
 
     private fun newSound(progress: Progress, today: Instant): Sound? {
-        val next = order.firstOrNull { it.id !in progress.introduced } ?: return null
         val metToday = progress.introduced.count { id -> progress.introducedAt(id)?.isBefore(today) == false }
         if (metToday >= NEW_SOUNDS_PER_DAY) return null
         if (progress.soundsInLearning().size >= MAX_SOUNDS_IN_LEARNING) return null
-        return next
+        return order.firstOrNull { it.id !in progress.introduced && !waitsForNasal(it, progress) }
     }
+
+    /**
+     * The nasal vowels all end in N and are easy to mix up when reading: a new one waits
+     * until every nasal vowel already met is read reliably ([NASAL_SETTLED_DAYS]).
+     * Other sounds can come meanwhile.
+     */
+    private fun waitsForNasal(sound: Sound, progress: Progress): Boolean =
+        sound.family == SoundFamily.NasalVowel && progress.introducedSounds().any {
+            it.family == SoundFamily.NasalVowel && it.id != sound.id && !progress.readingSolid(it.id, NASAL_SETTLED_DAYS)
+        }
 
     private fun newLowercase(progress: Progress): Sound? = progress.introducedSounds().firstOrNull {
         it.id !in progress.lowercaseOn && progress.capitalsSolid(it.id, SOLID_DAYS)

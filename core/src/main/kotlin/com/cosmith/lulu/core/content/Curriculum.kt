@@ -111,7 +111,29 @@ data class Sound(
  * oi, au and eau, è, ai, en, ain; soft c and g come through syllables and words.
  * Syllables (level 6) and words (level 7) are in [Syllables] and [Words].
  */
+/**
+ * A key word for a sound that is hard to read, with its picture: ON as in « bonbon ».
+ * The picture helps the child find the sound back, and fades away once the sound is read
+ * reliably (see [com.cosmith.lulu.core.store.Progress.anchorFor]).
+ */
+data class Anchor(val word: String, val picture: String)
+
 object Curriculum {
+    /**
+     * Key words for the sounds children mix up when reading: the nasal vowels, which all
+     * end in N, and EU and OU. The classic classroom ones, each with a picture.
+     */
+    val anchors: Map<String, Anchor> = mapOf(
+        "on" to Anchor("bonbon", "🍬"),
+        "an" to Anchor("éléphant", "🐘"),
+        "in" to Anchor("lapin", "🐰"),
+        "un" to Anchor("un", "1️⃣"),
+        "en" to Anchor("dent", "🦷"),
+        "ain" to Anchor("pain", "🍞"),
+        "eu" to Anchor("feu", "🔥"),
+        "ou" to Anchor("loup", "🐺"),
+    )
+
     val sounds: List<Sound> = listOf(
         // 1. Voyelles
         Sound("a", "a", "a", SoundFamily.Vowel, 1, "a"),

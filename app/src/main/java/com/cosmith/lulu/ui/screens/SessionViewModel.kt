@@ -8,6 +8,8 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.cosmith.lulu.AppContainer
+import com.cosmith.lulu.core.content.Anchor
+import com.cosmith.lulu.core.content.Curriculum
 import com.cosmith.lulu.core.content.Item
 import com.cosmith.lulu.core.content.Sound
 import com.cosmith.lulu.core.content.Syllable
@@ -167,6 +169,11 @@ class SessionViewModel(
                     playSound(item)
                     delay(500)
                     playSound(item)
+                    // A sound that is hard to read comes with its key word: ON as in « bonbon ».
+                    Curriculum.anchors[item.id]?.let { anchor ->
+                        delay(400)
+                        showAnchor(anchor)
+                    }
                 }
             }
             is Step.SeeAndSay -> {
@@ -193,7 +200,12 @@ class SessionViewModel(
         val s = step ?: return
         if (busy) return
         if (s is Step.SeeAndSay) heardSoundFirst = true
-        viewModelScope.launch { playSound(s.item) }
+        val anchor = (s as? Step.SeeAndSay)?.let { progress.anchorFor(it.key) }
+            ?: (s as? Step.Meet)?.let { Curriculum.anchors[it.item.id] }
+        viewModelScope.launch {
+            playSound(s.item)
+            if (anchor != null) showAnchor(anchor)
+        }
     }
 
     /**
@@ -223,6 +235,8 @@ class SessionViewModel(
                 delay(400)
                 picture = word?.picture
                 playSound(s.item)
+                // A sound still being learned: its key word helps to find it back.
+                progress.anchorFor(s.key)?.let { showAnchor(it) }
                 delay(word?.let { 900 } ?: 500)
             }
             finishCard(s.key, rating, Judge.Parent)
@@ -300,6 +314,23 @@ class SessionViewModel(
         c.tones.soft()
         shakeKey++
         mood = Mood.Encourage
+    }
+
+    /** Shows the key word's picture and says « comme dans bonbon ». */
+    private suspend fun showAnchor(anchor: Anchor) {
+        picture = anchor.picture
+        delay(250)
+        soundJob?.cancel()
+        val job = viewModelScope.launch {
+            playing = true
+            try {
+                c.sounds.say("comme dans ${anchor.word}")
+            } finally {
+                playing = false
+            }
+        }
+        soundJob = job
+        job.join()
     }
 
     private suspend fun playSound(sound: Item) {
