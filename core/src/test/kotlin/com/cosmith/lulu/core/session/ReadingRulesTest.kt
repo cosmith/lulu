@@ -101,4 +101,13 @@ class ReadingRulesTest {
         assertEquals(null, Curriculum.item("syl:ss-a"))
         assertEquals(null, Curriculum.initialSoundOf("Eric")?.id?.takeIf { it == "er" })
     }
+
+    @Test
+    fun wordsNeedTheirRules() {
+        fun needed(word: String) = Rules.needed(Words.find(Words.PREFIX + word)!!).map { it.id }
+        assertEquals(listOf("rule:h"), needed("hibou"))
+        assertEquals(listOf("rule:s_z"), needed("rose"))
+        assertEquals(listOf("rule:ent"), needed("chantent"))
+        assertEquals(emptyList(), needed("dent"))
+    }
 }

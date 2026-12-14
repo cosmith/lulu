@@ -50,6 +50,11 @@ object Sentences {
             s("🐰", "elle", "a", "un", "lapin"),
             s("👨‍👩‍👧", "papa", "et", "maman"),
             s("🐈", "papa", "a", "vu:v,u", "les", "chats:ch,a,(ts)"),
+            s("🐈", "les", "chats:ch,a,(ts)", "jouent:j,ou,(ent)"),
+            s("😴", "les", "lapins:l,a,p,in,(s)", "dorment:d,o,r,m,(ent)"),
+            s("🐶", "le", "chien", "a", "vu:v,u", "le", "hérisson"),
+            s("🐸", "la", "grenouille", "est", "dans:d,an,(s)", "la", "mer"),
+            s("☀️", "il", "y:y", "a", "du:d,u", "soleil"),
         )
     }
 

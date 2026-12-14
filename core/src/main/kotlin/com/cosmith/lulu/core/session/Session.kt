@@ -222,12 +222,14 @@ class SessionPlanner(
      * The next rule (S between vowels, soft C and G): shown once the sounds it stands
      * between are known, before any syllable or word that needs it.
      */
-    private fun newRule(progress: Progress): Rule? =
-        Rules.all.firstOrNull { it.id !in progress.itemsOn && progress.knows(it.sound.id) }
+    private fun newRule(progress: Progress): Rule? = Rules.all.firstOrNull { rule ->
+        rule.id !in progress.itemsOn &&
+            (rule.sound?.let { progress.knows(it.id) } ?: listOf(rule.usual, rule.changed).all { w -> w.sounds.all { progress.knows(it.id) } })
+    }
 
-    /** A sound can be read in syllables and words once its rule, if it has one, was shown. */
-    private fun readable(sound: Sound, progress: Progress): Boolean =
-        progress.knows(sound.id) && Rules.forSound(sound.id)?.let { it.id in progress.itemsOn } != false
+    /** An item can be read once its sounds are known and the rules it needs were shown. */
+    private fun readable(item: Item, progress: Progress): Boolean =
+        item.sounds.all { progress.knows(it.id) } && Rules.needed(item).all { it.id in progress.itemsOn }
 
     private fun newLowercase(progress: Progress): Sound? = progress.introducedSounds().firstOrNull {
         it.id !in progress.lowercaseOn && progress.capitalsSolid(it.id, SOLID_DAYS)
@@ -261,7 +263,7 @@ class SessionPlanner(
         val metSyllables = met.keys.mapNotNull { Syllables.find(it) }
         val shapes = unlockedShapes(progress)
         val candidates = Syllables.all.filter { s ->
-            s.id !in met && s.shape in shapes && s.sounds.all { readable(it, progress) } &&
+            s.id !in met && s.shape in shapes && readable(s, progress) &&
                 (s.shape != SyllableShape.VC || s.inverse?.id in met)
         }
         if (candidates.isEmpty()) return null
@@ -289,7 +291,7 @@ class SessionPlanner(
             }
         }
         return Words.all.filter { w ->
-            w.id !in progress.itemsOn && allowed(w) && w.sounds.all { readable(it, progress) }
+            w.id !in progress.itemsOn && allowed(w) && readable(w, progress)
         }.minWithOrNull(compareBy({ !it.tool }, { it.shape.ordinal }, { it.sounds.size }))
     }
 
@@ -303,7 +305,7 @@ class SessionPlanner(
         if (knownWords < SENTENCES_AFTER_WORDS) return null
         return Sentences.all.firstOrNull { s ->
             s.id !in progress.itemsOn &&
-                s.words.all { w -> w.sounds.all { readable(it, progress) } && (!w.tool || progress.known(w.id)) }
+                s.words.all { w -> readable(w, progress) && (!w.tool || progress.known(w.id)) }
         }
     }
 

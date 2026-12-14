@@ -54,8 +54,8 @@ object Syllables {
 
     /** Consonants that can start a syllable: every consonant of the progression but gn, plus soft c and g. */
     private val onsets: List<Sound> =
-        Curriculum.sounds.filter { !it.family.isVowel && it.id !in setOf("gn", "ss", "gu", "ge", "c_cedil") } +
-            Curriculum.contextual.filter { it.id != "s_z" }
+        Curriculum.sounds.filter { !it.family.isVowel && it.id !in setOf("gn", "ss", "gu", "ge", "c_cedil", "ph", "x", "k") } +
+            Curriculum.contextual.filter { it.id in setOf("c_soft", "g_soft") }
 
     /** GU and Ç open syllables too (GUI, ÇA), but only consonant-vowel ones. */
     private val openOnsetsOnly: List<Sound> = listOf("gu", "c_cedil").map(Curriculum::get)

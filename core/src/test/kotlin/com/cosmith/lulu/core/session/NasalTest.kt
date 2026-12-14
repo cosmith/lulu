@@ -100,7 +100,8 @@ class NasalTest {
         // Other sounds can come meanwhile (E, then D, P…).
         assertNotNull(met.firstOrNull(), met.toString())
 
-        val solid = known(*level12, "e", "p", "b", "t", "d", "on")
+        // Rule screens (the silent H…) are not the point here: shown already.
+        val solid = com.cosmith.lulu.core.content.Rules.all.fold(known(*level12, "e", "p", "b", "t", "d", "on")) { p, r -> p.meet(r, t0) }
         assertEquals("an", newSounds(solid, now).firstOrNull())
     }
 

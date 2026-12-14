@@ -182,6 +182,20 @@ object Curriculum {
         "gu" to Anchor("guitare", "🎸"),
         "ge" to Anchor("fromage", "🧀"),
         "c_cedil" to Anchor("garçon", "👦"),
+        "ill" to Anchor("chenille", "🐛"),
+        "ail" to Anchor("ail", "🧄"),
+        "eil" to Anchor("réveil", "⏰"),
+        "euil" to Anchor("écureuil", "🐿️"),
+        "ouill" to Anchor("grenouille", "🐸"),
+        "ph" to Anchor("phoque", "🦭"),
+        "ien" to Anchor("chien", "🐶"),
+        "ay" to Anchor("crayon", "✏️"),
+        "oy" to Anchor("noyau", "🥑"),
+        "oeu" to Anchor("cœur", "❤️"),
+        "x" to Anchor("taxi", "🚕"),
+        "y" to Anchor("stylo", "🖊️"),
+        "k" to Anchor("koala", "🐨"),
+        "w" to Anchor("kiwi", "🥝"),
         "ein" to Anchor("peinture", "🎨"),
         "aim" to Anchor("faim", "😋", phrase = "comme dans : j'ai faim !"),
         "am" to Anchor("jambe", "🦵"),
@@ -255,6 +269,13 @@ object Curriculum {
         Sound("gu", "gu", "g", SoundFamily.StopOrNasal, 5, "gueu", lookalikes = listOf("g", "qu"), voice = "g"),
         Sound("ge", "ge", "ʒ", SoundFamily.Continuant, 5, "jeu", lookalikes = listOf("j", "g"), voice = "j"),
         Sound("c_cedil", "ç", "s", SoundFamily.Continuant, 5, "ceux", lookalikes = listOf("c", "s"), voice = "s"),
+        // ILL, AIL, EIL…: the sound /j/ after a vowel. Then PH.
+        Sound("ill", "ill", "ij", SoundFamily.Vowel, 5, "ille", lookalikes = listOf("i", "l", "eil")),
+        Sound("ail", "ail", "aj", SoundFamily.Vowel, 5, "aïe", lookalikes = listOf("ai", "eil", "a")),
+        Sound("eil", "eil", "ɛj", SoundFamily.Vowel, 5, "eille", lookalikes = listOf("ail", "ei", "euil")),
+        Sound("euil", "euil", "œj", SoundFamily.Vowel, 5, "œil", lookalikes = listOf("eil", "eu", "ouill")),
+        Sound("ouill", "ouill", "uj", SoundFamily.Vowel, 5, "ouille", lookalikes = listOf("ou", "ill", "euil")),
+        Sound("ph", "ph", "f", SoundFamily.Continuant, 5, "feu", lookalikes = listOf("f", "p"), voice = "f"),
         // Les autres écritures des voyelles nasales, et OIN. AM, EM, OM, IM, UM : un M devant B ou P.
         Sound("ein", "ein", "ɛ̃", SoundFamily.NasalVowel, 5, "hein", lookalikes = listOf("ain", "in", "en"), voice = "in"),
         Sound("aim", "aim", "ɛ̃", SoundFamily.NasalVowel, 5, "hein", lookalikes = listOf("ain", "am", "im"), voice = "in"),
@@ -263,6 +284,15 @@ object Curriculum {
         Sound("om", "om", "ɔ̃", SoundFamily.NasalVowel, 5, "on", lookalikes = listOf("on", "am", "um"), voice = "on"),
         Sound("im", "im", "ɛ̃", SoundFamily.NasalVowel, 5, "hein", lookalikes = listOf("in", "um", "am"), voice = "in"),
         Sound("um", "um", "œ̃", SoundFamily.NasalVowel, 5, "un", lookalikes = listOf("un", "im", "om"), voice = "un"),
+        // Rarer spellings.
+        Sound("ien", "ien", "jɛ̃", SoundFamily.NasalVowel, 5, "ien", lookalikes = listOf("in", "ein", "an")),
+        Sound("ay", "ay", "ɛj", SoundFamily.Vowel, 5, "eille", lookalikes = listOf("ai", "oy", "eil")),
+        Sound("oy", "oy", "waj", SoundFamily.Vowel, 5, "ouaille", lookalikes = listOf("oi", "ay", "ou")),
+        Sound("oeu", "œu", "œ", SoundFamily.Vowel, 5, "eux", lookalikes = listOf("eu", "ou", "oi"), voice = "eu"),
+        Sound("x", "x", "ks", SoundFamily.StopOrNasal, 5, "kseu", lookalikes = listOf("s", "z", "k")),
+        Sound("y", "y", "i", SoundFamily.Vowel, 5, "i", lookalikes = listOf("i", "j", "v"), voice = "i"),
+        Sound("k", "k", "k", SoundFamily.StopOrNasal, 5, "queue", lookalikes = listOf("qu", "c", "x"), voice = "qu"),
+        Sound("w", "w", "w", SoundFamily.Vowel, 5, "oui", lookalikes = listOf("v", "ou", "y")),
         Sound("oin", "oin", "wɛ̃", SoundFamily.NasalVowel, 5, "oint", lookalikes = listOf("oi", "in", "on")),
     )
 
@@ -277,10 +307,14 @@ object Curriculum {
         Sound("g_soft", "g", "ʒ", SoundFamily.Continuant, 5, "jeu", voice = "j", alone = false),
         // S between two vowels says /z/: rose, maison.
         Sound("s_z", "s", "z", SoundFamily.Continuant, 5, "zeu", voice = "z", alone = false),
+        // E before two consonants or a final one says /ɛ/: veste, mer, terre.
+        Sound("e_open", "e", "ɛ", SoundFamily.Vowel, 5, "est", voice = "e_grave", alone = false),
+        // T before « ion » often says /s/: potion, natation.
+        Sound("t_s", "t", "s", SoundFamily.Continuant, 5, "ceux", voice = "s", alone = false),
     )
 
     /** What a contextual sound needs the child to know first. */
-    val prerequisites: Map<String, List<String>> = mapOf("c_soft" to listOf("c", "s"), "g_soft" to listOf("g", "j"), "s_z" to listOf("s", "z"))
+    val prerequisites: Map<String, List<String>> = mapOf("c_soft" to listOf("c", "s"), "g_soft" to listOf("g", "j"), "s_z" to listOf("s", "z"), "e_open" to listOf("e", "e_grave"), "t_s" to listOf("t", "s"))
 
     private val byId = (sounds + contextual).associateBy { it.id }
 
@@ -336,7 +370,7 @@ object Curriculum {
         // "Céline", "Gilles": a soft c or g, which has no card of its own.
         if (plain.length > 1 && plain.first() in "cg" && plain[1] in "eiy") return null
         // A plain "e" at the start of a name is rarely the sound of « le » (Emma, Eva).
-        return sounds.firstOrNull { it.grapheme.length == 1 && it.grapheme == name.take(1) && it.id != "e" }
+        return sounds.firstOrNull { it.grapheme.length == 1 && it.grapheme == name.take(1) && it.id != "e" && it.id !in NOT_INITIAL }
     }
 
     private fun stripAccents(s: String): String =
@@ -345,5 +379,5 @@ object Curriculum {
     private const val INITIAL_SLOT = 2
 
     /** Spellings that make their sound at the end of a word or before a, o, never at the start of a name (Eric, Ethan, Gérard). */
-    private val NOT_INITIAL = setOf("er", "ez", "et", "ei", "ge", "ss")
+    private val NOT_INITIAL = setOf("er", "ez", "et", "ei", "ge", "ss", "ay", "oy", "x", "y")
 }
