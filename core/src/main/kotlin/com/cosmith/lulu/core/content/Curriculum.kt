@@ -180,7 +180,7 @@ object Curriculum {
         "ei" to Anchor("neige", "❄️"),
         "ss" to Anchor("poisson", "🐟"),
         "gu" to Anchor("guitare", "🎸"),
-        "ge" to Anchor("orage", "🌩️"),
+        "ge" to Anchor("fromage", "🧀"),
         "c_cedil" to Anchor("garçon", "👦"),
         "ein" to Anchor("peinture", "🎨"),
         "aim" to Anchor("faim", "😋", phrase = "comme dans : j'ai faim !"),
