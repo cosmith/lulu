@@ -6,6 +6,8 @@ import com.cosmith.lulu.core.content.Anchor
 import com.cosmith.lulu.core.content.Curriculum
 import com.cosmith.lulu.core.content.Item
 import com.cosmith.lulu.core.content.Rule
+import com.cosmith.lulu.core.content.Sentence
+import com.cosmith.lulu.core.content.Sentences
 import com.cosmith.lulu.core.content.Word
 import com.cosmith.lulu.core.content.Words
 import com.cosmith.lulu.core.content.Sound
@@ -271,6 +273,8 @@ data class Progress(
      * was never needed).
      */
     fun known(itemId: String): Boolean {
+        // A sentence is only read aloud.
+        if (itemId.startsWith(Sentences.PREFIX)) return graduated(CardKey(itemId, CardKind.SeeAndSay))
         val listen = CardKey(itemId, CardKind.ListenAndChoose)
         return graduated(CardKey(itemId, CardKind.SeeAndSay)) && (graduated(listen) || retired(listen))
     }
@@ -303,7 +307,7 @@ data class Progress(
         if (item.id in itemsOn) return this
         // A rule is only shown: the syllables and words after it ask about it.
         if (item is Rule) return copy(itemsOn = itemsOn + (item.id to at))
-        val key = CardKey(item.id, if (item is Word) CardKind.SeeAndSay else CardKind.ListenAndChoose)
+        val key = CardKey(item.id, if (item is Word || item is Sentence) CardKind.SeeAndSay else CardKind.ListenAndChoose)
         return copy(
             itemsOn = itemsOn + (item.id to at),
             cards = cards + (key.id to CardProgress(key, Memory(due = at))),

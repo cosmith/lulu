@@ -13,11 +13,23 @@ enum class WordShape {
 }
 
 /**
- * A word to read, cut into the sounds the child knows. Silent letters are shown in
+ * The picture shown once an item has been read: a word's or a sentence's. Little words
+ * (le, et, une) have none.
+ */
+val Item.pictureAfterReading: String?
+    get() = when (this) {
+        is Word -> picture.takeIf { it.isNotBlank() }
+        is Sentence -> picture
+        else -> null
+    }
+
+/**
+ * A word to read, cut into the sounds the child knows. [tool] marks the little words
+ * (le, la, et, est, une…) that hold sentences together; they have no picture. Silent letters are shown in
  * grey, as in French first readers. Its [picture] comes only after the child has
  * read it, never before, so that the child decodes instead of guessing.
  */
-data class Word(val text: String, override val parts: List<Part>, val picture: String) : Item {
+data class Word(val text: String, override val parts: List<Part>, val picture: String, val tool: Boolean = false) : Item {
     override val id: String get() = Words.PREFIX + text
     override val spoken: String get() = text
 
@@ -53,7 +65,11 @@ object Words {
     fun isCluster(a: Sound, b: Sound): Boolean = (a.grapheme + b.grapheme) in clusterPairs && b.id in setOf("l", "r")
 
     /** Parts are sound ids; letters in parentheses are silent; « m=mm » is the sound m written mm. */
-    private fun w(text: String, picture: String, vararg parts: String): Word {
+    internal fun w(text: String, picture: String, vararg parts: String): Word = build(text, picture, false, parts)
+
+    private fun tool(text: String, vararg parts: String): Word = build(text, "", true, parts)
+
+    private fun build(text: String, picture: String, tool: Boolean, parts: Array<out String>): Word {
         val built = parts.map { p ->
             when {
                 p.startsWith("(") -> Part(null, p.removeSurrounding("(", ")"))
@@ -61,12 +77,27 @@ object Words {
                 else -> Part(Curriculum[p])
             }
         }
-        val word = Word(text, built, picture)
+        val word = Word(text, built, picture, tool)
         require(word.written(lowercase = true) == text) { "$text is spelled ${word.written(true)}" }
         return word
     }
 
-    val all: List<Word> = listOf(
+    /** The little words of sentences, read before the sentences that use them. */
+    val tools: List<Word> = listOf(
+        tool("le", "l", "e"),
+        tool("la", "l", "a"),
+        tool("de", "d", "e"),
+        tool("il", "i", "l"),
+        tool("a", "a"),
+        tool("les", "l", "e_acute=es"),
+        tool("et", "e_acute=et"),
+        tool("est", "e_grave=e", "(st)"),
+        tool("elle", "e_grave=e", "l=ll", "(e)"),
+        tool("une", "u", "n", "(e)"),
+        tool("un", "un"),
+    )
+
+    val all: List<Word> = tools + listOf(
         // Open syllables only
         w("fou", "🤪", "f", "ou"),
         w("chou", "🥬", "ch", "ou"),

@@ -9,7 +9,7 @@ import kotlin.test.assertTrue
 class ContentTest {
     @Test
     fun everyItemIsFoundByItsId() {
-        for (item in Curriculum.sounds + Curriculum.contextual + Syllables.all + Words.all) {
+        for (item in Curriculum.sounds + Curriculum.contextual + Syllables.all + Words.all + Rules.all + Sentences.all) {
             assertEquals(item, Curriculum.item(item.id), item.id)
         }
         assertEquals(Curriculum.sounds.size + Curriculum.contextual.size, (Curriculum.sounds + Curriculum.contextual).map { it.id }.toSet().size)
@@ -22,7 +22,7 @@ class ContentTest {
         for (w in Words.all) {
             assertEquals(w.text, w.written(lowercase = true))
             assertEquals(w.text.uppercase(), w.written(lowercase = false))
-            assertTrue(w.picture.isNotBlank(), w.text)
+            assertTrue(w.tool || w.picture.isNotBlank(), w.text)
         }
         assertEquals("LOUP", Words.find("word:loup")!!.written(false))
         assertEquals(listOf("l", "ou"), Words.find("word:loup")!!.sounds.map { it.id }) // the p is silent

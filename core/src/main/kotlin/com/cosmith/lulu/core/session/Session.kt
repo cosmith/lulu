@@ -4,6 +4,8 @@ import com.cosmith.lulu.core.content.Curriculum
 import com.cosmith.lulu.core.content.Item
 import com.cosmith.lulu.core.content.Rule
 import com.cosmith.lulu.core.content.Rules
+import com.cosmith.lulu.core.content.Sentence
+import com.cosmith.lulu.core.content.Sentences
 import com.cosmith.lulu.core.content.Sound
 import com.cosmith.lulu.core.content.SoundFamily
 import com.cosmith.lulu.core.content.Syllable
@@ -60,7 +62,7 @@ sealed interface Step {
 }
 
 /** The kinds of new things a session can bring. */
-private enum class Novelty { Sound, Rule, Syllable, Word, Lowercase }
+private enum class Novelty { Sound, Rule, Syllable, Word, Sentence, Lowercase }
 
 /**
  * Chooses the cards of one session, one at a time, from the child's progress and the
@@ -71,7 +73,7 @@ private enum class Novelty { Sound, Rule, Syllable, Word, Lowercase }
  *    [NEW_SOUND_SPACING] cards after the previous new thing, at most [NEW_THINGS_PER_DAY]
  *    a day, and only once what is there holds (few cards waiting, few recent misses;
  *    see [readyForSomethingNew]). The kinds take turns among those allowed:
- *    - a sound, up to [NEW_SOUNDS_PER_DAY] a day while fewer than
+ *    - a sound, up to [NEW_SOUNDS_PER_DAY] a day and [NEW_SOUNDS_PER_WEEK] in seven days, while fewer than
  *      [MAX_SOUNDS_IN_LEARNING] are being learned;
  *    - a rule (S between vowels, soft C and G) once its sounds are known, before the
  *      syllables and words that need it;
@@ -79,6 +81,8 @@ private enum class Novelty { Sound, Rule, Syllable, Word, Lowercase }
  *      inverse pairs (VC), CVC and CCV as the earlier shapes settle;
  *    - a word made of known sounds, up to [WORDS_PER_DAY] a day, once enough
  *      syllables of its shape are known;
+ *    - a sentence of words the child can read, once [SENTENCES_AFTER_WORDS] words are
+ *      known, up to [SENTENCES_PER_DAY] a day;
  *    - the lower case of a sound whose capitals are solid, up to [LOWERCASE_PER_DAY] a day;
  * 2. cards that are due, the most overdue first;
  * 2b. reading cards the child is stuck on (see [Progress.struggling]), once a session
@@ -98,6 +102,7 @@ class SessionPlanner(
     private val profile: Profile,
     private val random: Random = Random.Default,
     private val zone: ZoneId = ZoneId.systemDefault(),
+    private val soundsPerWeek: Int = NEW_SOUNDS_PER_WEEK,
 ) {
     private val order = Curriculum.orderFor(profile.firstName)
     private val shown = mutableMapOf<String, Int>()
@@ -185,6 +190,8 @@ class SessionPlanner(
                 ?.let { Triple(Novelty.Syllable, progress.itemsOn.last(Syllables.PREFIX), Step.Meet(it, lowercase(it, progress))) },
             newWord(progress)?.takeIf { progress.itemsOn.countToday(Words.PREFIX) < WORDS_PER_DAY }
                 ?.let { Triple(Novelty.Word, progress.itemsOn.last(Words.PREFIX), Step.SeeAndSay(it, lowercase(it, progress))) },
+            newSentence(progress)?.takeIf { progress.itemsOn.countToday(Sentences.PREFIX) < SENTENCES_PER_DAY }
+                ?.let { Triple(Novelty.Sentence, progress.itemsOn.last(Sentences.PREFIX), Step.SeeAndSay(it, lowercase(it, progress))) },
             newLowercase(progress)?.takeIf { progress.lowercaseOn.countToday() < LOWERCASE_PER_DAY }
                 ?.let { Triple(Novelty.Lowercase, progress.lowercaseOn.last(), Step.Meet(it, lowercase = true)) },
         )
@@ -194,6 +201,9 @@ class SessionPlanner(
     private fun newSound(progress: Progress, today: Instant): Sound? {
         val metToday = progress.introduced.count { id -> progress.introducedAt(id)?.isBefore(today) == false }
         if (metToday >= NEW_SOUNDS_PER_DAY) return null
+        // Two new sounds a week at most (CSEN 2025: about two correspondences a week in first grade).
+        val weekAgo = today.minus(Duration.ofDays(6))
+        if (progress.introduced.count { id -> progress.introducedAt(id)?.isBefore(weekAgo) == false } >= soundsPerWeek) return null
         if (progress.soundsInLearning().size >= MAX_SOUNDS_IN_LEARNING) return null
         return order.firstOrNull { it.id !in progress.introduced && !waitsForNasal(it, progress) }
     }
@@ -263,18 +273,38 @@ class SessionPlanner(
             .minBy { (firstUse[it.sounds.first().id] ?: 0) + (lastUse[it.sounds.last().id] ?: 0) }
     }
 
-    /** The next word: made of known sounds, open syllables first, short ones first. */
+    /**
+     * The next word: made of known sounds, the little words of sentences first (le, a,
+     * est…), then open syllables first, short ones first.
+     */
     private fun newWord(progress: Progress): Word? {
         if (progress.itemsInLearning(Words.PREFIX) >= MAX_WORDS_IN_LEARNING) return null
         val known = syllablesInReview(progress)
-        fun allowed(shape: WordShape) = when (shape) {
-            WordShape.Open -> (known[SyllableShape.CV] ?: 0) >= WORDS_AFTER_CV
-            WordShape.Closed -> (known[SyllableShape.CVC] ?: 0) >= WORDS_AFTER_SHAPE
-            WordShape.Cluster -> (known[SyllableShape.CCV] ?: 0) >= WORDS_AFTER_SHAPE
+        fun allowed(word: Word) = when {
+            word.tool -> (known[SyllableShape.CV] ?: 0) >= WORDS_AFTER_CV
+            else -> when (word.shape) {
+                WordShape.Open -> (known[SyllableShape.CV] ?: 0) >= WORDS_AFTER_CV
+                WordShape.Closed -> (known[SyllableShape.CVC] ?: 0) >= WORDS_AFTER_SHAPE
+                WordShape.Cluster -> (known[SyllableShape.CCV] ?: 0) >= WORDS_AFTER_SHAPE
+            }
         }
         return Words.all.filter { w ->
-            w.id !in progress.itemsOn && allowed(w.shape) && w.sounds.all { readable(it, progress) }
-        }.minWithOrNull(compareBy({ it.shape.ordinal }, { it.sounds.size }))
+            w.id !in progress.itemsOn && allowed(w) && w.sounds.all { readable(it, progress) }
+        }.minWithOrNull(compareBy({ !it.tool }, { it.shape.ordinal }, { it.sounds.size }))
+    }
+
+    /**
+     * The next sentence: once [SENTENCES_AFTER_WORDS] words are known, one whose words
+     * the child can decode and whose little words (le, a, est…) are known.
+     */
+    private fun newSentence(progress: Progress): Sentence? {
+        if (progress.itemsInLearning(Sentences.PREFIX) >= MAX_SENTENCES_IN_LEARNING) return null
+        val knownWords = progress.itemsOn.keys.count { id -> id.startsWith(Words.PREFIX) && progress.known(id) && Words.find(id)?.tool == false }
+        if (knownWords < SENTENCES_AFTER_WORDS) return null
+        return Sentences.all.firstOrNull { s ->
+            s.id !in progress.itemsOn &&
+                s.words.all { w -> w.sounds.all { readable(it, progress) } && (!w.tool || progress.known(w.id)) }
+        }
     }
 
     /**
@@ -387,7 +417,7 @@ class SessionPlanner(
                 val close = pool.filter { w -> w.sounds.first() == target.sounds.first() || w.sounds.last() == target.sounds.last() }
                 close.shuffled(random) + pool.shuffled(random)
             }
-            is Sound, is Rule -> emptyList()
+            is Sound, is Rule, is Sentence -> emptyList()
         }
         val count = if (target is Word) minOf(3, choiceCount(card)) else choiceCount(card)
         return (decoys.distinctBy(ipa).take(count - 1) + target).shuffled(random)
@@ -402,8 +432,14 @@ class SessionPlanner(
         const val MAX_SHOWS_PER_CARD = 3
         const val NEW_THINGS_PER_DAY = 3
         const val NEW_SOUNDS_PER_DAY = 2
+        const val NEW_SOUNDS_PER_WEEK = 2
         const val SYLLABLES_PER_DAY = 2
         const val WORDS_PER_DAY = 2
+        const val SENTENCES_PER_DAY = 1
+        const val MAX_SENTENCES_IN_LEARNING = 1
+
+        /** Words (not little ones) the child must know before sentences come. */
+        const val SENTENCES_AFTER_WORDS = 4
         const val LOWERCASE_PER_DAY = 1
         const val SECONDS_PER_CARD = 10L
         const val REVIEW_SHARE = 0.6

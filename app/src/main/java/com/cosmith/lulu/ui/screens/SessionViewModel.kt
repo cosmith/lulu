@@ -12,6 +12,8 @@ import com.cosmith.lulu.core.content.Anchor
 import com.cosmith.lulu.core.content.Curriculum
 import com.cosmith.lulu.core.content.Item
 import com.cosmith.lulu.core.content.Rule
+import com.cosmith.lulu.core.content.Sentence
+import com.cosmith.lulu.core.content.pictureAfterReading
 import com.cosmith.lulu.core.content.Sound
 import com.cosmith.lulu.core.content.Syllable
 import com.cosmith.lulu.core.content.Word
@@ -228,13 +230,13 @@ class SessionViewModel(
         if (busy) return
         busy = true
         val rating = Ratings.seeAndSay(correct, heardSoundFirst)
-        val word = s.item as? Word
+        val word = s.item.takeIf { it is Word || it is Sentence }
         launchStep {
             if (correct) {
                 successFeedback()
                 if (word != null) {
                     // Read it: now the picture, and Lulu says the word.
-                    picture = word.picture
+                    picture = word.pictureAfterReading
                     playSound(word)
                     delay(700)
                 } else {
@@ -243,7 +245,7 @@ class SessionViewModel(
             } else {
                 missFeedback()
                 delay(400)
-                picture = word?.picture
+                picture = word?.pictureAfterReading
                 playSound(s.item)
                 // A sound still being learned: its key word helps to find it back.
                 progress.anchorFor(s.key)?.let { showAnchor(it) }
@@ -263,13 +265,13 @@ class SessionViewModel(
         if (busy) return
         busy = true
         val correct = choice.id == s.item.id
-        val word = s.item as? Word
+        val word = s.item.takeIf { it is Word || it is Sentence }
         launchStep {
             if (correct) {
                 rightChoice = choice.id
                 successFeedback()
                 if (word != null) {
-                    picture = word.picture
+                    picture = word.pictureAfterReading
                     playSound(word)
                     delay(600)
                 } else {
@@ -281,7 +283,7 @@ class SessionViewModel(
                 missFeedback()
                 delay(350)
                 rightChoice = s.item.id
-                picture = word?.picture
+                picture = word?.pictureAfterReading
                 playSound(s.item)
                 delay(700)
             }

@@ -5,7 +5,7 @@ import java.util.Locale
 
 /** Families of sounds. Each one gets its own colour in the app. */
 enum class SoundFamily {
-    /** Oral vowels: a, é, i, o, u, eu, ou (level 1), then e, è, oi, au, eau, ai. */
+    /** Oral vowels: a, é, i, o, u, eu, ou (level 1), e (with the consonants you can hold), then è, oi, au, eau, ai. */
     Vowel,
 
     /** Consonants you can hold: f, ch, j, v, s, l, r (level 2), then z. */
@@ -213,16 +213,18 @@ object Curriculum {
         Sound("v", "v", "v", SoundFamily.Continuant, 2, "veu", lookalikes = listOf("f", "u")),
         Sound("s", "s", "s", SoundFamily.Continuant, 2, "ceux", lookalikes = listOf("ch")),
         Sound("l", "l", "l", SoundFamily.Continuant, 2, "leu", lookalikes = listOf("i"), lowerLookalikes = listOf("i", "t")),
+        // The e of « le », « je », « de »: early, for the little words of sentences.
+        Sound("e", "e", "ə", SoundFamily.Vowel, 2, "e", lookalikes = listOf("eu", "e_acute")),
         Sound("r", "r", "ʁ", SoundFamily.Continuant, 2, "reu", lowerLookalikes = listOf("n")),
-        // 3. Voyelles nasales ("en" waits: it reads "an" or "in")
-        Sound("on", "on", "ɔ̃", SoundFamily.NasalVowel, 3, "on", lookalikes = listOf("an", "ou"), lowerLookalikes = listOf("an", "un")),
-        Sound("an", "an", "ɑ̃", SoundFamily.NasalVowel, 3, "an", lookalikes = listOf("on", "in"), lowerLookalikes = listOf("on", "un")),
-        Sound("in", "in", "ɛ̃", SoundFamily.NasalVowel, 3, "hein", lookalikes = listOf("un", "an")),
-        // 4. Consonnes courtes et nasales
+        // 3. Consonnes courtes et nasales
         Sound("p", "p", "p", SoundFamily.StopOrNasal, 4, "peu", lookalikes = listOf("b", "t"), lowerLookalikes = listOf("b", "d", "qu")),
         Sound("b", "b", "b", SoundFamily.StopOrNasal, 4, "beu", lookalikes = listOf("p", "d"), lowerLookalikes = listOf("d", "p")),
         Sound("t", "t", "t", SoundFamily.StopOrNasal, 4, "teu", lookalikes = listOf("d", "p"), lowerLookalikes = listOf("f", "l")),
         Sound("d", "d", "d", SoundFamily.StopOrNasal, 4, "deux", lookalikes = listOf("t", "b"), lowerLookalikes = listOf("b", "p")),
+        // 4. Voyelles nasales, after the first short consonants, one at a time ("en" waits: it reads "an" or "in")
+        Sound("on", "on", "ɔ̃", SoundFamily.NasalVowel, 3, "on", lookalikes = listOf("an", "ou"), lowerLookalikes = listOf("an", "un")),
+        Sound("an", "an", "ɑ̃", SoundFamily.NasalVowel, 3, "an", lookalikes = listOf("on", "in"), lowerLookalikes = listOf("on", "un")),
+        Sound("in", "in", "ɛ̃", SoundFamily.NasalVowel, 3, "hein", lookalikes = listOf("un", "an")),
         Sound("qu", "qu", "k", SoundFamily.StopOrNasal, 4, "queue", lookalikes = listOf("ou"), lowerLookalikes = listOf("p", "gn")),
         Sound("m", "m", "m", SoundFamily.StopOrNasal, 4, "meu", lookalikes = listOf("n"), lowerLookalikes = listOf("n")),
         Sound("n", "n", "n", SoundFamily.StopOrNasal, 4, "neu", lookalikes = listOf("m", "gn"), lowerLookalikes = listOf("u", "m", "r")),
@@ -230,7 +232,6 @@ object Curriculum {
         // "un" waits until after the short consonants: rare, and said like "in" by most people.
         Sound("un", "un", "œ̃", SoundFamily.NasalVowel, 3, "un", lookalikes = listOf("in", "on"), lowerLookalikes = listOf("an", "on")),
         // 5. Suite de la progression (Sprenger-Charolles et Dehaene)
-        Sound("e", "e", "ə", SoundFamily.Vowel, 5, "e", lookalikes = listOf("eu", "e_acute")),
         Sound("z", "z", "z", SoundFamily.Continuant, 5, "zeu", lookalikes = listOf("s", "j")),
         Sound("c", "c", "k", SoundFamily.StopOrNasal, 5, "queue", lookalikes = listOf("qu", "g"), voice = "qu"),
         Sound("g", "g", "g", SoundFamily.StopOrNasal, 5, "gueu", lookalikes = listOf("c", "qu"), lowerLookalikes = listOf("qu")),
@@ -292,6 +293,7 @@ object Curriculum {
         id.startsWith(Syllables.PREFIX) -> Syllables.find(id)
         id.startsWith(Words.PREFIX) -> Words.find(id)
         id.startsWith(Rules.PREFIX) -> Rules.find(id)
+        id.startsWith(Sentences.PREFIX) -> Sentences.find(id)
         else -> find(id)
     }
 

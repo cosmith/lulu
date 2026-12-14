@@ -44,7 +44,8 @@ class SessionTest {
         maxSteps: Int = 30,
         answer: (Step) -> Rating = { Rating.Good },
     ): Played {
-        val planner = SessionPlanner(profile, Random(seed), ZoneOffset.UTC)
+        // Days follow each other here: the weekly cap on new sounds is tested on its own.
+        val planner = SessionPlanner(profile, Random(seed), ZoneOffset.UTC, soundsPerWeek = Int.MAX_VALUE)
         var p = progress
         var t = start
         val steps = mutableListOf<Step>()
@@ -132,7 +133,7 @@ class SessionTest {
         val fou = Syllables.find("syl:f-ou")!!
         p = p.meet(fou, t0).record(CardKey(fou.id, CardKind.ListenAndChoose), Rating.Good, t0, Judge.Tap, scheduler)
         p = p.record(CardKey(fou.id, CardKind.ListenAndChoose), Rating.Good, t0.plusSeconds(700), Judge.Tap, scheduler)
-        val planner = SessionPlanner(profile, Random(1), ZoneOffset.UTC)
+        val planner = SessionPlanner(profile, Random(1), ZoneOffset.UTC, soundsPerWeek = Int.MAX_VALUE)
         var listen: Step.ListenAndChoose? = null
         repeat(40) {
             val step = planner.next(p, t0.plus(Duration.ofDays(3)))

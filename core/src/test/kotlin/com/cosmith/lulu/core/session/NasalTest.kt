@@ -56,7 +56,7 @@ class NasalTest {
     }
 
     private fun newSounds(progress: Progress, now: Instant): List<String> {
-        val planner = SessionPlanner(profile, Random(1), ZoneOffset.UTC)
+        val planner = SessionPlanner(profile, Random(1), ZoneOffset.UTC, soundsPerWeek = Int.MAX_VALUE)
         var p = progress
         var t = now
         val met = mutableListOf<String>()
@@ -97,10 +97,10 @@ class NasalTest {
         p = shaky(p, "on", now.minus(Duration.ofDays(1)))
         val met = newSounds(p, now)
         assertTrue("an" !in met && "in" !in met, met.toString())
-        // Other sounds can come meanwhile.
-        assertEquals("p", met.firstOrNull(), met.toString())
+        // Other sounds can come meanwhile (E, then D, P…).
+        assertNotNull(met.firstOrNull(), met.toString())
 
-        val solid = known(*level12, "on")
+        val solid = known(*level12, "e", "p", "b", "t", "d", "on")
         assertEquals("an", newSounds(solid, now).firstOrNull())
     }
 
@@ -122,5 +122,29 @@ class NasalTest {
         }
         assertNull(Curriculum.anchorAtMeeting(Curriculum["a"]))
         assertNotNull(Curriculum.anchorAtMeeting(Curriculum["ou"]))
+    }
+
+    @Test
+    fun twoNewSoundsAWeekAtMost() {
+        val now = t0.plus(Duration.ofDays(13))
+        val p = known(*level12)
+        val met = mutableListOf<String>()
+        var progress = p
+        for (day in 0L..6L) {
+            val planner = SessionPlanner(profile, Random(day), ZoneOffset.UTC)
+            var t = now.plus(Duration.ofDays(day))
+            repeat(60) {
+                val step = planner.next(progress, t, timeLeft = Duration.ofMinutes(4)) ?: return@repeat
+                if (step is Step.Meet) {
+                    val item = step.item
+                    progress = if (item is Sound && step.lowercase) progress.meetLowercase(item, t) else progress.meet(item, t)
+                    if (item is Sound && !step.lowercase) met += item.id
+                } else if (step is Step.Card) {
+                    progress = progress.record(step.key, Rating.Good, t, Judge.Tap, scheduler)
+                }
+                t = t.plusSeconds(10)
+            }
+        }
+        assertTrue(met.size <= SessionPlanner.NEW_SOUNDS_PER_WEEK, met.toString())
     }
 }
