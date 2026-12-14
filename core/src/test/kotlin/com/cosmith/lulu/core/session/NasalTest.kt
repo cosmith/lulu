@@ -113,4 +113,14 @@ class NasalTest {
         assertNull(shaky(known(*level12), "on", now).anchorFor(CardKey("on", CardKind.ListenAndChoose)))
         assertNull(known(*level12).anchorFor(CardKey("a", CardKind.SeeAndSay)))
     }
+
+    @Test
+    fun everySoundHasAKeyWordThatContainsIt() {
+        for (sound in Curriculum.sounds) {
+            val anchor = assertNotNull(Curriculum.anchors[sound.id], sound.id)
+            assertTrue(sound.grapheme in anchor.word, "${sound.id}: ${anchor.word}")
+        }
+        assertNull(Curriculum.anchorAtMeeting(Curriculum["a"]))
+        assertNotNull(Curriculum.anchorAtMeeting(Curriculum["ou"]))
+    }
 }

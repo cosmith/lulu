@@ -169,8 +169,8 @@ class SessionViewModel(
                     playSound(item)
                     delay(500)
                     playSound(item)
-                    // A sound that is hard to read comes with its key word: ON as in « bonbon ».
-                    Curriculum.anchors[item.id]?.let { anchor ->
+                    // A sound of two letters or more comes with its key word: ON as in « bonbon ».
+                    (item as? Sound)?.let(Curriculum::anchorAtMeeting)?.let { anchor ->
                         delay(400)
                         showAnchor(anchor)
                     }
@@ -201,7 +201,7 @@ class SessionViewModel(
         if (busy) return
         if (s is Step.SeeAndSay) heardSoundFirst = true
         val anchor = (s as? Step.SeeAndSay)?.let { progress.anchorFor(it.key) }
-            ?: (s as? Step.Meet)?.let { Curriculum.anchors[it.item.id] }
+            ?: ((s as? Step.Meet)?.item as? Sound)?.let(Curriculum::anchorAtMeeting)
         viewModelScope.launch {
             playSound(s.item)
             if (anchor != null) showAnchor(anchor)

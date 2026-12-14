@@ -11,7 +11,7 @@ enum class SoundFamily {
     /** Consonants you can hold: f, ch, j, v, s, l, r (level 2), then z. */
     Continuant,
 
-    /** Nasal vowels: on, an, in, un (level 3), then en, ain. */
+    /** Nasal vowels: on, an, in, un (level 3), then en, ain, ein, aim, am, em, om, im, um, oin. */
     NasalVowel,
 
     /** Short consonants and nasal consonants: p, b, t, d, qu, m, n, gn (level 4), then c, g. */
@@ -108,7 +108,8 @@ data class Sound(
  * September 2025: the most regular and most frequent correspondences first, and
  * two-letter sounds like "ou" and "ch" early. Level 5 follows the rest of the
  * Sprenger-Charolles and Dehaene progression (Éduscol, 2017): e, z, hard c and g,
- * oi, au and eau, è, ai, en, ain; soft c and g come through syllables and words.
+ * oi, au and eau, è, ai, en, ain, then the other spellings of nasal vowels (ein, aim, am, em, om, im, um) and oin;
+ * soft c and g come through syllables and words.
  * Syllables (level 6) and words (level 7) are in [Syllables] and [Words].
  */
 /**
@@ -123,20 +124,62 @@ data class Anchor(val word: String, val picture: String, val phrase: String = "c
 
 object Curriculum {
     /**
-     * Key words for the sounds children mix up when reading: the nasal vowels, which all
-     * end in N, and EU and OU. The classic classroom ones, each with a picture.
+     * A key word for every sound, the classic classroom kind, each with a picture.
+     * Sounds of two letters or more show it when they are met; one-letter sounds only
+     * when the child gets them wrong or asks for help.
      */
     val anchors: Map<String, Anchor> = mapOf(
+        "a" to Anchor("ananas", "🍍"),
+        "e_acute" to Anchor("bébé", "👶"),
+        "i" to Anchor("lit", "🛏️"),
+        "o" to Anchor("moto", "🏍️"),
+        "u" to Anchor("lune", "🌙"),
+        "eu" to Anchor("feu", "🔥"),
+        "ou" to Anchor("loup", "🐺"),
+        "f" to Anchor("fée", "🧚"),
+        "ch" to Anchor("chat", "🐱"),
+        "j" to Anchor("jus", "🧃"),
+        "v" to Anchor("vache", "🐄"),
+        "s" to Anchor("soleil", "☀️"),
+        "l" to Anchor("lion", "🦁"),
+        "r" to Anchor("robot", "🤖"),
         "on" to Anchor("bonbon", "🍬"),
         "an" to Anchor("éléphant", "🐘"),
         "in" to Anchor("lapin", "🐰"),
+        "p" to Anchor("pomme", "🍎"),
+        "b" to Anchor("banane", "🍌"),
+        "t" to Anchor("tomate", "🍅"),
+        "d" to Anchor("dé", "🎲"),
+        "qu" to Anchor("requin", "🦈"),
+        "m" to Anchor("mouton", "🐑"),
+        "n" to Anchor("nez", "👃"),
+        "gn" to Anchor("champignon", "🍄"),
         // A hand showing one finger: « un », as when counting.
         "un" to Anchor("un", "☝️", phrase = "comme quand on compte : un !"),
+        "e" to Anchor("renard", "🦊"),
+        "z" to Anchor("zèbre", "🦓"),
+        "c" to Anchor("carotte", "🥕"),
+        "g" to Anchor("gâteau", "🎂"),
+        "oi" to Anchor("roi", "👑"),
+        "au" to Anchor("auto", "🚗"),
+        "eau" to Anchor("bateau", "⛵"),
+        "e_grave" to Anchor("chèvre", "🐐"),
+        "ai" to Anchor("lait", "🥛"),
         "en" to Anchor("dent", "🦷"),
         "ain" to Anchor("pain", "🍞"),
-        "eu" to Anchor("feu", "🔥"),
-        "ou" to Anchor("loup", "🐺"),
+        "ein" to Anchor("peinture", "🎨"),
+        "aim" to Anchor("daim", "🦌"),
+        "am" to Anchor("jambe", "🦵"),
+        "em" to Anchor("tempête", "⛈️"),
+        "om" to Anchor("pompier", "🚒"),
+        "im" to Anchor("imprimante", "🖨️"),
+        "um" to Anchor("parfum", "🧴"),
+        // The duck says « coin coin ».
+        "oin" to Anchor("coin", "🦆", phrase = "comme le canard : coin coin !"),
     )
+
+    /** Shown when the sound is met: sounds of two letters or more (OU, ON, AIN…). */
+    fun anchorAtMeeting(sound: Sound): Anchor? = anchors[sound.id]?.takeIf { sound.grapheme.length > 1 }
 
     val sounds: List<Sound> = listOf(
         // 1. Voyelles
@@ -184,6 +227,15 @@ object Curriculum {
         Sound("ai", "ai", "ɛ", SoundFamily.Vowel, 5, "est", lookalikes = listOf("e_grave", "oi"), voice = "e_grave"),
         Sound("en", "en", "ɑ̃", SoundFamily.NasalVowel, 5, "en", lookalikes = listOf("an", "on", "un"), lowerLookalikes = listOf("an", "on"), voice = "an"),
         Sound("ain", "ain", "ɛ̃", SoundFamily.NasalVowel, 5, "hein", lookalikes = listOf("in", "an", "ai"), voice = "in"),
+        // Les autres écritures des voyelles nasales, et OIN. AM, EM, OM, IM, UM : un M devant B ou P.
+        Sound("ein", "ein", "ɛ̃", SoundFamily.NasalVowel, 5, "hein", lookalikes = listOf("ain", "in", "en"), voice = "in"),
+        Sound("aim", "aim", "ɛ̃", SoundFamily.NasalVowel, 5, "hein", lookalikes = listOf("ain", "am", "im"), voice = "in"),
+        Sound("am", "am", "ɑ̃", SoundFamily.NasalVowel, 5, "an", lookalikes = listOf("an", "om", "em"), voice = "an"),
+        Sound("em", "em", "ɑ̃", SoundFamily.NasalVowel, 5, "en", lookalikes = listOf("en", "am", "om"), voice = "an"),
+        Sound("om", "om", "ɔ̃", SoundFamily.NasalVowel, 5, "on", lookalikes = listOf("on", "am", "um"), voice = "on"),
+        Sound("im", "im", "ɛ̃", SoundFamily.NasalVowel, 5, "hein", lookalikes = listOf("in", "um", "am"), voice = "in"),
+        Sound("um", "um", "œ̃", SoundFamily.NasalVowel, 5, "un", lookalikes = listOf("un", "im", "om"), voice = "un"),
+        Sound("oin", "oin", "wɛ̃", SoundFamily.NasalVowel, 5, "oint", lookalikes = listOf("oi", "in", "on")),
     )
 
     /**
