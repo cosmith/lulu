@@ -68,10 +68,10 @@ sealed interface Step {
     }
 
     /**
-     * "Écrire le mot": Lulu says the word, the child taps its sounds in order among
+     * "Écrire": Lulu says the syllable or the word, the child taps its sounds in order among
      * [tiles]. A tile can serve twice (PAPA); silent letters are already in place.
      */
-    data class Build(override val item: Word, val tiles: List<Part>, override val lowercase: Boolean = false) : Card {
+    data class Build(override val item: Item, val tiles: List<Part>, override val lowercase: Boolean = false) : Card {
         override val key get() = CardKey(item.id, CardKind.Build)
 
         /** The first part from [from] on that the child has to place, or null when the word is complete. */
@@ -361,7 +361,7 @@ class SessionPlanner(
             return when (card.key.kind) {
                 CardKind.ListenAndChoose -> Step.ListenAndChoose(item, itemChoices(item, card, progress), lower)
                 CardKind.ReadAndPick -> Step.ReadAndPick(item as Word, pictureChoices(item, card, progress), lower)
-                CardKind.Build -> Step.Build(item as Word, tilesFor(item, card, progress, lower), lower)
+                CardKind.Build -> Step.Build(item, tilesFor(item, card, progress, lower), lower)
                 else -> Step.SeeAndSay(item, lower)
             }
         }
@@ -371,7 +371,7 @@ class SessionPlanner(
             CardKind.ListenAndChoose -> Step.ListenAndChoose(item, choicesFor(item, card, progress.introducedSounds()))
             CardKind.ListenAndChooseLower -> Step.ListenAndChoose(item, lowerChoices(item, card, progress, listening = true), lowercase = true)
             CardKind.MatchCase -> Step.MatchCase(item, lowerChoices(item, card, progress, listening = false))
-            CardKind.ReadAndPick, CardKind.Build -> error("${card.key.kind} is for words, not ${item.id}")
+            CardKind.ReadAndPick, CardKind.Build -> error("${card.key.kind} is not for a sound: ${item.id}")
         }
     }
 
@@ -466,10 +466,10 @@ class SessionPlanner(
     }
 
     /**
-     * The word's sounds, each once, and one to three others the child knows. No decoy
+     * The sounds of a syllable or a word, each once, and one to three others the child knows. No decoy
      * sounds like a sound of the word: the ear alone must be enough to choose.
      */
-    fun tilesFor(target: Word, card: CardProgress?, progress: Progress, lowercase: Boolean): List<Part> {
+    fun tilesFor(target: Item, card: CardProgress?, progress: Progress, lowercase: Boolean): List<Part> {
         val own = target.parts.filter { it.sound != null }.distinctBy { it.written(lowercase) }
         val heard = target.sounds.map { it.heard }.toSet()
         val written = own.map { it.written(lowercase) }.toSet()
@@ -543,7 +543,7 @@ object Ratings {
     /** A tap among choices ("écouter et choisir", capital to lower case): right → Bien; wrong → À revoir. */
     fun choice(correct: Boolean): Rating = if (correct) Rating.Good else Rating.Again
 
-    /** "Écrire le mot": no wrong tile → Bien; one → Difficile; more → À revoir. */
+    /** "Écrire": no wrong tile → Bien; one → Difficile; more → À revoir. */
     fun build(misses: Int): Rating = when (misses) {
         0 -> Rating.Good
         1 -> Rating.Hard

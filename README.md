@@ -51,9 +51,10 @@ separately like the sides of an Anki note:
   well aloud, it comes back alone with three pictures. Nobody says it: the child
   reads it and taps its picture, so no parent is needed to judge. Tapping the word
   gives its sounds one by one, as help.
-- **Écrire le mot** (build the word): then Lulu says the word and the child taps
-  its sounds in order, L then OU. Silent letters are already in place, and no
-  decoy sounds like a sound of the word.
+- **Écrire** (build it): Lulu says a syllable or a word the child reads well, and
+  the child taps its sounds in order, L then OU. Silent letters are already in
+  place, and no decoy sounds like one of its sounds. Syllables come two at a time;
+  a word comes once its picture is picked reliably.
 
 **One answer per card, as in Anki.** A right answer is rated « Bien » (or
 « Difficile » if the child asked to hear the sound first). A wrong answer is

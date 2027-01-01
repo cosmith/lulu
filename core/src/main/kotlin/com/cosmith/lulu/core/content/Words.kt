@@ -48,21 +48,21 @@ data class Word(val text: String, override val parts: List<Part>, val picture: S
             }
             return shape
         }
-
-    /**
-     * The child can write this word from its sounds: a few sounds, and never two
-     * spellings of one sound (AU and EAU in « taureau »), which the ear cannot tell apart.
-     */
-    val buildable: Boolean
-        get() {
-            val spellings = parts.filter { it.sound != null }.groupBy({ it.sound!!.heard }, { it.written(true) })
-            return !tool && picture.isNotBlank() && sounds.size in 2..MAX_SOUNDS_TO_BUILD && spellings.values.all { it.distinct().size == 1 }
-        }
-
-    private companion object {
-        const val MAX_SOUNDS_TO_BUILD = 6
-    }
 }
+
+private const val MAX_SOUNDS_TO_BUILD = 6
+
+/**
+ * The child can write this syllable or this word (one with a picture) from its sounds:
+ * a few sounds, and never two spellings of one sound (AU and EAU in « taureau »), which
+ * the ear cannot tell apart.
+ */
+val Item.buildable: Boolean
+    get() {
+        if (this !is Syllable && !(this is Word && pictureAfterReading != null)) return false
+        val spellings = parts.filter { it.sound != null }.groupBy({ it.sound!!.heard }, { it.written(true) })
+        return sounds.size in 2..MAX_SOUNDS_TO_BUILD && spellings.values.all { it.distinct().size == 1 }
+    }
 
 /**
  * Words a 3-year-old knows, decodable with the sounds of the progression, each with

@@ -11,6 +11,8 @@ import com.cosmith.lulu.core.content.Sentences
 import com.cosmith.lulu.core.content.Word
 import com.cosmith.lulu.core.content.Words
 import com.cosmith.lulu.core.content.Sound
+import com.cosmith.lulu.core.content.Syllables
+import com.cosmith.lulu.core.content.buildable
 import com.cosmith.lulu.core.content.pictureAfterReading
 import com.cosmith.lulu.core.fsrs.CardState
 import com.cosmith.lulu.core.fsrs.FsrsScheduler
@@ -26,7 +28,7 @@ import kotlin.random.Random
  * The ways Lulu asks about a sound. Each one is its own FSRS card, like the sides of
  * an Anki note. Capitals come first; the lower-case cards open once the capitals are solid.
  */
-enum class CardKind(val lowercase: Boolean, val reading: Boolean = false, val wordsOnly: Boolean = false) {
+enum class CardKind(val lowercase: Boolean, val reading: Boolean = false, val notForSounds: Boolean = false) {
     /** "Voir et dire": a grapheme is shown, the child says its sound. */
     SeeAndSay(false, reading = true),
 
@@ -43,21 +45,21 @@ enum class CardKind(val lowercase: Boolean, val reading: Boolean = false, val wo
     SeeAndSayLower(true, reading = true),
 
     /** "Lire et choisir l'image": a word is shown, the child reads it and taps its picture. No parent needed. */
-    ReadAndPick(false, wordsOnly = true),
+    ReadAndPick(false, notForSounds = true),
 
-    /** "Écrire le mot": Lulu says a word, the child puts its sounds in order. */
-    Build(false, wordsOnly = true);
+    /** "Écrire": Lulu says a syllable or a word, the child puts its sounds in order. */
+    Build(false, notForSounds = true);
 
     companion object {
-        val capitals = entries.filter { !it.lowercase && !it.wordsOnly }
+        val capitals = entries.filter { !it.lowercase && !it.notForSounds }
         val lowercase = entries.filter { it.lowercase }
     }
 }
 
 /**
  * One card: an item (a sound, a syllable or a word) and a way of asking about it.
- * Syllables use only [CardKind.SeeAndSay] and [CardKind.ListenAndChoose]; words with a
- * picture also have [CardKind.ReadAndPick] and [CardKind.Build].
+ * Syllables use [CardKind.SeeAndSay], [CardKind.ListenAndChoose] and [CardKind.Build];
+ * words with a picture also have [CardKind.ReadAndPick].
  */
 @Serializable
 data class CardKey(
@@ -266,6 +268,8 @@ data class Progress(
             CardKind.ListenAndChooseLower, CardKind.MatchCase -> CardKind.SeeAndSayLower
             // Opens the way to writing the word, so it is asked until it holds.
             CardKind.ReadAndPick -> if (graduated(key)) CardKind.SeeAndSay else return false
+            // A syllable is a step towards words: written and read well, it makes room for them.
+            CardKind.Build -> if (key.itemId.startsWith(Syllables.PREFIX) && graduated(key)) CardKind.SeeAndSay else return false
             else -> return false
         }
         return solid(CardKey(key.itemId, main), SCAFFOLD_RETIRES_AFTER_DAYS)
@@ -288,6 +292,9 @@ data class Progress(
         val listen = CardKey(itemId, CardKind.ListenAndChoose)
         return graduated(CardKey(itemId, CardKind.SeeAndSay)) && (graduated(listen) || retired(listen))
     }
+
+    private fun syllablesBeingWritten(): Int =
+        cards.values.count { it.key.kind == CardKind.Build && it.key.itemId.startsWith(Syllables.PREFIX) && !graduated(it.key) }
 
     /** Syllables or words (by id prefix) met but not yet known. */
     fun itemsInLearning(prefix: String): Int = itemsOn.keys.count { it.startsWith(prefix) && !known(it) }
@@ -351,12 +358,18 @@ data class Progress(
         // "voir et dire" once the child picks a sound or syllable out by ear reliably
         // (capitals and lower case), "écouter et choisir" once a word is read reliably.
         // Recognising comes before saying. A word read reliably is then read alone, by
-        // picking its picture, and once that holds, written from its sounds.
+        // picking its picture, and once that holds, written from its sounds. A syllable
+        // read reliably is written too, a few at a time: many may be read well already.
         val isWord = key.itemId.startsWith(Words.PREFIX)
         val word = if (isWord) Words.find(key.itemId) else null
+        val syllable = if (key.itemId.startsWith(Syllables.PREFIX)) Syllables.find(key.itemId) else null
         val opens = when (key.kind) {
             CardKind.ListenAndChoose -> if (isWord) emptyList() else listOf(CardKind.SeeAndSay)
-            CardKind.SeeAndSay -> if (isWord) listOfNotNull(CardKind.ListenAndChoose, CardKind.ReadAndPick.takeIf { word?.pictureAfterReading != null }) else emptyList()
+            CardKind.SeeAndSay -> when {
+                isWord -> listOfNotNull(CardKind.ListenAndChoose, CardKind.ReadAndPick.takeIf { word?.pictureAfterReading != null })
+                syllable?.buildable == true && syllablesBeingWritten() < MAX_SYLLABLES_BEING_WRITTEN -> listOf(CardKind.Build)
+                else -> emptyList()
+            }
             CardKind.ListenAndChooseLower -> listOf(CardKind.SeeAndSayLower)
             CardKind.ReadAndPick -> listOfNotNull(CardKind.Build.takeIf { word?.buildable == true })
             else -> emptyList()
@@ -413,6 +426,9 @@ data class Progress(
 fun luluScheduler(): FsrsScheduler = FsrsScheduler(desiredRetention = DESIRED_RETENTION)
 
 const val DESIRED_RETENTION = 0.95
+
+/** Syllables whose "écrire" card is still in its first steps: no other opens beyond this. */
+const val MAX_SYLLABLES_BEING_WRITTEN = 2
 
 /** Stability (days) of "voir et dire" from which its stepping-stone cards retire. */
 const val SCAFFOLD_RETIRES_AFTER_DAYS = 7.0

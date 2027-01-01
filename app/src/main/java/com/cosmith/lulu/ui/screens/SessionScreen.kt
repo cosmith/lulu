@@ -156,7 +156,7 @@ internal fun SessionContent(state: SessionViewModel, mascotColor: Color, look: M
                     step is Step.ReadAndPick -> Choices(step.item, step.choices, step.lowercase, state, pictures = true) {
                         WordToRead(step.item, step.lowercase, state)
                     }
-                    step is Step.Build -> BuildWord(step, state)
+                    step is Step.Build -> BuildItem(step, state)
                 }
             }
 
@@ -523,15 +523,19 @@ private fun WordToRead(word: Word, lowercase: Boolean, state: SessionViewModel) 
 }
 
 /**
- * "Écrire le mot": the picture (tap it to hear the word again), the word's places with
- * its silent letters already there, and the tiles to tap in order.
+ * "Écrire": the word's picture or, for a syllable, the speaker (tap it to hear again),
+ * the places with the silent letters already there, and the tiles to tap in order.
  */
 @Composable
-private fun BuildWord(step: Step.Build, state: SessionViewModel) {
-    val word = step.item
+private fun BuildItem(step: Step.Build, state: SessionViewModel) {
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(140.dp).bouncyClick(onClick = state::onSpeaker), contentAlignment = Alignment.Center) {
-            Grapheme(word.picture, Color.Black, Modifier.fillMaxSize(), fill = 0.85f)
+        val picture = step.item.pictureAfterReading
+        if (picture == null) {
+            BigSpeaker(state.playing, state.soundKey, onClick = state::onSpeaker)
+        } else {
+            Box(Modifier.size(140.dp).bouncyClick(onClick = state::onSpeaker), contentAlignment = Alignment.Center) {
+                Grapheme(picture, Color.Black, Modifier.fillMaxSize(), fill = 0.85f)
+            }
         }
         Slots(step, state)
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {

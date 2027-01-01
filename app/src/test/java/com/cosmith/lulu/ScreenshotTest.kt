@@ -181,6 +181,16 @@ class ScreenshotTest {
     }
 
     @Test
+    fun buildSyllable() {
+        val tiles = listOf("ou", "a", "f").map { Part(Curriculum[it]) }
+        val vm = session(listOf(Step.Build(Syllables.find("syl:f-ou")!!, tiles)))
+        rule.setContent { LuluTheme { SessionContent(vm, Lulu.Terracotta, MascotLook.from(6), onExit = {}) } }
+        vm.onTile(tiles[2])
+        rule.mainClock.advanceTimeBy(600)
+        shot("25-ecrire-une-syllabe")
+    }
+
+    @Test
     fun buildLong() {
         val word = Words.find("word:grenouille")!!
         val tiles = word.parts.filter { it.sound != null } + listOf("on", "ch", "a").map { Part(Curriculum[it]) }

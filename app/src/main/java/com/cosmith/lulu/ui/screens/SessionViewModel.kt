@@ -104,11 +104,11 @@ class SessionViewModel(
     var picture by mutableStateOf<String?>(null)
         private set
 
-    /** "Écrire le mot": how many parts of the word are in place, silent letters included. */
+    /** "Écrire": how many parts of the word are in place, silent letters included. */
     var placed by mutableIntStateOf(0)
         private set
 
-    /** "Écrire le mot": the right tile, lit after two misses on the same sound. */
+    /** "Écrire": the right tile, lit after two misses on the same sound. */
     var hintTile by mutableStateOf<String?>(null)
         private set
     private var misses = 0
@@ -339,7 +339,7 @@ class SessionViewModel(
     }
 
     /**
-     * "Écrire le mot": a right tile takes its place and says its sound. A wrong one shakes
+     * "Écrire": a right tile takes its place and says its sound. A wrong one shakes
      * and says its own sound, so the child hears the difference, then Lulu says the word again.
      */
     fun onTile(tile: Part) {

@@ -1,7 +1,9 @@
 package com.cosmith.lulu.core.session
 
 import com.cosmith.lulu.core.content.Curriculum
-import com.cosmith.lulu.core.content.Word
+import com.cosmith.lulu.core.content.Item
+import com.cosmith.lulu.core.content.Syllables
+import com.cosmith.lulu.core.content.buildable
 import com.cosmith.lulu.core.content.Words
 import com.cosmith.lulu.core.content.pictureAfterReading
 import com.cosmith.lulu.core.fsrs.Rating
@@ -30,7 +32,7 @@ class WordExercisesTest {
     private val planner = SessionPlanner(Profile("p", "", 0, t0), Random(1), ZoneOffset.UTC)
     private val allSounds = Curriculum.sounds.fold(Progress()) { p, s -> p.introduce(s, t0) }
 
-    private fun Progress.twice(word: Word, kind: CardKind, at: Instant) =
+    private fun Progress.twice(word: Item, kind: CardKind, at: Instant) =
         record(CardKey(word.id, kind), Rating.Good, at, Judge.Tap, scheduler)
             .record(CardKey(word.id, kind), Rating.Good, at.plusSeconds(700), Judge.Tap, scheduler)
 
@@ -84,7 +86,7 @@ class WordExercisesTest {
 
     @Test
     fun tilesSpellTheWordInOneWayOnly() {
-        val words = Words.all.filter { it.buildable }
+        val words = Words.all.filter { it.buildable } + Syllables.all
         assertTrue(words.size > 90, "${words.size} words to write")
         assertFalse(Words.find("word:taureau")!!.buildable) // AU and EAU
         for (word in words) for (lower in listOf(false, true)) {
@@ -92,11 +94,11 @@ class WordExercisesTest {
             val needed = word.parts.filter { it.sound != null }.map { it.written(lower) }.toSet()
             val written = tiles.map { it.written(lower) }
             assertEquals(written.distinct(), written)
-            assertTrue(written.containsAll(needed), word.text)
-            assertEquals(1, tiles.size - needed.size, word.text)
+            assertTrue(written.containsAll(needed), word.id)
+            assertEquals(1, tiles.size - needed.size, word.id)
             assertTrue(tiles.size <= SessionPlanner.MAX_TILES)
             val heard = word.sounds.map { it.heard }
-            assertTrue(tiles.filter { it.written(lower) !in needed }.none { it.sound!!.heard in heard }, word.text)
+            assertTrue(tiles.filter { it.written(lower) !in needed }.none { it.sound!!.heard in heard }, word.id)
         }
     }
 
@@ -112,6 +114,47 @@ class WordExercisesTest {
             p = p.record(step.key, Rating.Good, later.plusSeconds(it * 10L), Judge.Tap, scheduler)
         }
         assertTrue("ReadAndPick" in kinds && "Build" in kinds, kinds.toString())
+    }
+
+    @Test
+    fun syllablesReadWellAreWrittenTwoAtATime() {
+        val (fou, la, chi) = listOf("syl:f-ou", "syl:l-a", "syl:ch-i").map { Syllables.find(it)!! }
+        fun build(s: Item) = CardKey(s.id, CardKind.Build)
+        var p = Progress()
+        for (s in listOf(fou, la, chi)) {
+            p = p.meet(s, t0).twice(s, CardKind.ListenAndChoose, t0)
+            assertNull(p.card(build(s)))
+            p = p.twice(s, CardKind.SeeAndSay, t0.plusSeconds(1000))
+        }
+        assertNotNull(p.card(build(fou)))
+        assertNotNull(p.card(build(la)))
+        assertNull(p.card(build(chi))) // waits for one of the two
+        p = p.twice(fou, CardKind.Build, t0.plusSeconds(3000))
+        val see = CardKey(chi.id, CardKind.SeeAndSay)
+        p = p.record(see, Rating.Good, p.card(see)!!.memory.due, Judge.Parent, scheduler)
+        assertNotNull(p.card(build(chi)))
+        // The session asks it, with the sounds of the syllable among the tiles.
+        val asked = generateSequence(0) { it + 1 }.take(40).mapNotNull { i ->
+            val at = t0.plus(Duration.ofDays(3)).plusSeconds(i * 10L)
+            (planner.next(p, at) as? Step.Card)?.also { p = p.record(it.key, Rating.Good, at, Judge.Tap, scheduler) }
+        }.filterIsInstance<Step.Build>().toList()
+        assertTrue(asked.isNotEmpty())
+        for (step in asked) assertTrue(step.tiles.map { it.sound }.containsAll(step.item.sounds))
+    }
+
+    @Test
+    fun aSyllableWrittenAndReadWellIsRetired() {
+        val fou = Syllables.find("syl:f-ou")!!
+        val see = CardKey(fou.id, CardKind.SeeAndSay)
+        val build = CardKey(fou.id, CardKind.Build)
+        var p = Progress().meet(fou, t0)
+        var t = t0
+        repeat(6) {
+            p = p.record(see, Rating.Good, t, Judge.Parent, scheduler)
+            t = p.card(see)!!.memory.due
+        }
+        assertFalse(p.retired(build)) // never written yet: still asked
+        assertTrue(p.twice(fou, CardKind.Build, t).retired(build))
     }
 
     @Test
