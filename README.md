@@ -100,6 +100,8 @@ is finished and the session ends.
   <img src="docs/screens/mot-lire.png" width="200" alt="Reading a word, silent letter in grey">
   <img src="docs/screens/mot-lu.png" width="200" alt="The picture comes after reading">
   <img src="docs/screens/mot-ecouter.png" width="200" alt="Choosing a word by ear">
+  <img src="docs/screens/lire-et-choisir-image.png" width="200" alt="Reading a word alone and picking its picture">
+  <img src="docs/screens/ecrire-le-mot.png" width="200" alt="Writing a word from its sounds">
 </p>
 
 <p align="center">

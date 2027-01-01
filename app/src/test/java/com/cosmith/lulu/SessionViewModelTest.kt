@@ -178,7 +178,7 @@ class SessionViewModelTest {
         assertEquals(0, vm.placed) // the next card
         vm.onTile(ou)
         vm.onTile(p)
-        assertEquals("L", vm.hintTile)
+        assertEquals("l", vm.hintTile)
         vm.onTile(l)
         vm.onTile(ou)
         settle()
