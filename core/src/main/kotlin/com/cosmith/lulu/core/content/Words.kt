@@ -48,6 +48,20 @@ data class Word(val text: String, override val parts: List<Part>, val picture: S
             }
             return shape
         }
+
+    /**
+     * The child can write this word from its sounds: a few sounds, and never two
+     * spellings of one sound (AU and EAU in « taureau »), which the ear cannot tell apart.
+     */
+    val buildable: Boolean
+        get() {
+            val spellings = parts.filter { it.sound != null }.groupBy({ it.sound!!.heard }, { it.written(true) })
+            return !tool && picture.isNotBlank() && sounds.size in 2..MAX_SOUNDS_TO_BUILD && spellings.values.all { it.distinct().size == 1 }
+        }
+
+    private companion object {
+        const val MAX_SOUNDS_TO_BUILD = 6
+    }
 }
 
 /**
@@ -265,4 +279,16 @@ object Words {
     private val byId = all.associateBy { it.id }
 
     fun find(id: String): Word? = byId[id]
+
+    /** Words whose pictures a child could take for one another: never offered side by side. */
+    private val alike: List<Set<String>> = listOf(
+        "rat souris", "sapin forêt bois feuille", "jour soleil", "valise bagage sac panier", "papa maman garçon fille bébé roi",
+        "poule poulet canard pigeon", "lait tasse café paille", "bain douche", "fleur rose tulipe", "mer lac route baleine poisson dauphin bateau",
+        "lion tigre chat", "loup renard chien", "jeu dé", "robe tutu", "cheval zèbre", "chapeau magicien", "nuage neige glaçon",
+        "crayon stylo", "fée magicien", "lit dodo", "patte main", "œuf poule nid", "salade chou", "cerise pomme fraise",
+        "tour maison", "train bus voiture", "riz soupe", "judo boxe", "mer natation", "poire pomme", "chameau lama", "phoque baleine dauphin",
+    ).map { it.split(" ").toSet() }
+
+    fun picturesAlike(a: Word, b: Word): Boolean =
+        a.picture == b.picture || alike.any { a.text in it && b.text in it }
 }

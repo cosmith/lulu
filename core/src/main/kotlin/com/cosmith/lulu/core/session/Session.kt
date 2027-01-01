@@ -2,6 +2,7 @@ package com.cosmith.lulu.core.session
 
 import com.cosmith.lulu.core.content.Curriculum
 import com.cosmith.lulu.core.content.Item
+import com.cosmith.lulu.core.content.Part
 import com.cosmith.lulu.core.content.Rule
 import com.cosmith.lulu.core.content.Rules
 import com.cosmith.lulu.core.content.Sentence
@@ -14,6 +15,7 @@ import com.cosmith.lulu.core.content.Syllables
 import com.cosmith.lulu.core.content.Word
 import com.cosmith.lulu.core.content.WordShape
 import com.cosmith.lulu.core.content.Words
+import com.cosmith.lulu.core.content.pictureAfterReading
 import com.cosmith.lulu.core.fsrs.CardState
 import com.cosmith.lulu.core.fsrs.Rating
 import com.cosmith.lulu.core.store.CardKey
@@ -58,6 +60,22 @@ sealed interface Step {
     data class MatchCase(override val item: Sound, val choices: List<Sound>) : Card {
         override val key get() = CardKey(item.id, CardKind.MatchCase)
         override val lowercase get() = true
+    }
+
+    /** "Lire et choisir l'image": the child reads the word, without hearing it, and taps its picture among [choices]. */
+    data class ReadAndPick(override val item: Word, val choices: List<Word>, override val lowercase: Boolean = false) : Card {
+        override val key get() = CardKey(item.id, CardKind.ReadAndPick)
+    }
+
+    /**
+     * "Écrire le mot": Lulu says the word, the child taps its sounds in order among
+     * [tiles]. A tile can serve twice (PAPA); silent letters are already in place.
+     */
+    data class Build(override val item: Word, val tiles: List<Part>, override val lowercase: Boolean = false) : Card {
+        override val key get() = CardKey(item.id, CardKind.Build)
+
+        /** The first part from [from] on that the child has to place, or null when the word is complete. */
+        fun nextSlot(from: Int): Int? = (from until item.parts.size).firstOrNull { item.parts[it].sound != null }
     }
 }
 
@@ -342,6 +360,8 @@ class SessionPlanner(
             val lower = lowercase(item, progress)
             return when (card.key.kind) {
                 CardKind.ListenAndChoose -> Step.ListenAndChoose(item, itemChoices(item, card, progress), lower)
+                CardKind.ReadAndPick -> Step.ReadAndPick(item as Word, pictureChoices(item, card, progress), lower)
+                CardKind.Build -> Step.Build(item as Word, tilesFor(item, card, progress, lower), lower)
                 else -> Step.SeeAndSay(item, lower)
             }
         }
@@ -351,6 +371,7 @@ class SessionPlanner(
             CardKind.ListenAndChoose -> Step.ListenAndChoose(item, choicesFor(item, card, progress.introducedSounds()))
             CardKind.ListenAndChooseLower -> Step.ListenAndChoose(item, lowerChoices(item, card, progress, listening = true), lowercase = true)
             CardKind.MatchCase -> Step.MatchCase(item, lowerChoices(item, card, progress, listening = false))
+            CardKind.ReadAndPick, CardKind.Build -> error("${card.key.kind} is for words, not ${item.id}")
         }
     }
 
@@ -425,7 +446,47 @@ class SessionPlanner(
         return (decoys.distinctBy(ipa).take(count - 1) + target).shuffled(random)
     }
 
+    /**
+     * Three pictures, one of them the word's. At first the other words start and end
+     * otherwise; once the card has been answered twice they share its first or last
+     * sound (LOUP, LOUPE), so that only reading the whole word tells them apart. Words
+     * the child has met come first. Never two pictures that could be taken for each other.
+     */
+    fun pictureChoices(target: Word, card: CardProgress?, progress: Progress): List<Word> {
+        fun close(w: Word) = w.sounds.first().heard == target.sounds.first().heard || w.sounds.last().heard == target.sounds.last().heard
+        val wantClose = (card?.reviews ?: 0) >= 2
+        val pool = Words.all.filter { it.id != target.id && it.pictureAfterReading != null }.shuffled(random)
+            .sortedBy { (if (close(it) == wantClose) 0 else 2) + (if (it.id in progress.itemsOn) 0 else 1) }
+        val picked = mutableListOf(target)
+        for (w in pool) {
+            if (picked.size == PICTURES) break
+            if (picked.none { Words.picturesAlike(it, w) }) picked += w
+        }
+        return picked.shuffled(random)
+    }
+
+    /**
+     * The word's sounds, each once, and one to three others the child knows. No decoy
+     * sounds like a sound of the word: the ear alone must be enough to choose.
+     */
+    fun tilesFor(target: Word, card: CardProgress?, progress: Progress, lowercase: Boolean): List<Part> {
+        val own = target.parts.filter { it.sound != null }.distinctBy { it.written(lowercase) }
+        val heard = target.sounds.map { it.heard }.toSet()
+        val written = own.map { it.written(lowercase) }.toSet()
+        val alike = target.sounds.flatMap { it.lookalikes }.toSet()
+        val count = (choiceCount(card) - 1).coerceAtMost(MAX_TILES - own.size)
+        val others = progress.introducedSounds()
+            .filter { it.alone && it.heard !in heard && it.written(lowercase) !in written }
+            .shuffled(random)
+            .distinctBy { it.heard }
+            .sortedBy { if (count == 3 && it.id in alike) 0 else 1 }
+        return (own + others.take(count).map { Part(it) }).shuffled(random)
+    }
+
     companion object {
+        const val PICTURES = 3
+        const val MAX_TILES = 8
+
         /** A card this stable (in days) is solid: four choices, look-alike decoys. */
         const val SOLID_DAYS = 7.0
         const val MAX_SOUNDS_IN_LEARNING = 2
@@ -481,6 +542,13 @@ object Ratings {
 
     /** A tap among choices ("écouter et choisir", capital to lower case): right → Bien; wrong → À revoir. */
     fun choice(correct: Boolean): Rating = if (correct) Rating.Good else Rating.Again
+
+    /** "Écrire le mot": no wrong tile → Bien; one → Difficile; more → À revoir. */
+    fun build(misses: Int): Rating = when (misses) {
+        0 -> Rating.Good
+        1 -> Rating.Hard
+        else -> Rating.Again
+    }
 }
 
 /**
@@ -505,6 +573,8 @@ class SessionRunner(planned: List<Step>) {
                 val again = when (step) {
                     is Step.ListenAndChoose -> step.copy(choices = step.choices.shuffled())
                     is Step.MatchCase -> step.copy(choices = step.choices.shuffled())
+                    is Step.ReadAndPick -> step.copy(choices = step.choices.shuffled())
+                    is Step.Build -> step.copy(tiles = step.tiles.shuffled())
                     is Step.SeeAndSay -> step
                 }
                 steps.add(minOf(index + 1 + REQUEUE_GAP, steps.size), again)

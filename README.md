@@ -47,6 +47,14 @@ separately like the sides of an Anki note:
   letters are grey, as in French first readers, and the word's picture appears
   only after the child has read it, never before.
 
+- **Lire et choisir l'image** (read and pick the picture): once a word is read
+  well aloud, it comes back alone with three pictures. Nobody says it: the child
+  reads it and taps its picture, so no parent is needed to judge. Tapping the word
+  gives its sounds one by one, as help.
+- **Écrire le mot** (build the word): then Lulu says the word and the child taps
+  its sounds in order, L then OU. Silent letters are already in place, and no
+  decoy sounds like a sound of the word.
+
 **One answer per card, as in Anki.** A right answer is rated « Bien » (or
 « Difficile » if the child asked to hear the sound first). A wrong answer is
 rated « À revoir »: Lulu shows or says the right sound, then moves on. The missed

@@ -68,6 +68,8 @@ class SessionTest {
         is Step.SeeAndSay -> if (lowercase) "see-lower " else "see "
         is Step.ListenAndChoose -> if (lowercase) "listen-lower " else "listen "
         is Step.MatchCase -> "match "
+        is Step.ReadAndPick -> "pick "
+        is Step.Build -> "build "
     } + item.id
 
     /** Plays one 5-minute session a day for [days] days, from [from]. */

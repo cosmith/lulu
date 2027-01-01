@@ -11,6 +11,7 @@ import com.cosmith.lulu.core.content.Sentences
 import com.cosmith.lulu.core.content.Word
 import com.cosmith.lulu.core.content.Words
 import com.cosmith.lulu.core.content.Sound
+import com.cosmith.lulu.core.content.pictureAfterReading
 import com.cosmith.lulu.core.fsrs.CardState
 import com.cosmith.lulu.core.fsrs.FsrsScheduler
 import com.cosmith.lulu.core.fsrs.Memory
@@ -25,7 +26,7 @@ import kotlin.random.Random
  * The ways Lulu asks about a sound. Each one is its own FSRS card, like the sides of
  * an Anki note. Capitals come first; the lower-case cards open once the capitals are solid.
  */
-enum class CardKind(val lowercase: Boolean, val reading: Boolean = false) {
+enum class CardKind(val lowercase: Boolean, val reading: Boolean = false, val wordsOnly: Boolean = false) {
     /** "Voir et dire": a grapheme is shown, the child says its sound. */
     SeeAndSay(false, reading = true),
 
@@ -39,17 +40,24 @@ enum class CardKind(val lowercase: Boolean, val reading: Boolean = false) {
     ListenAndChooseLower(true),
 
     /** "Voir et dire" with the lower-case letter. */
-    SeeAndSayLower(true, reading = true);
+    SeeAndSayLower(true, reading = true),
+
+    /** "Lire et choisir l'image": a word is shown, the child reads it and taps its picture. No parent needed. */
+    ReadAndPick(false, wordsOnly = true),
+
+    /** "Écrire le mot": Lulu says a word, the child puts its sounds in order. */
+    Build(false, wordsOnly = true);
 
     companion object {
-        val capitals = entries.filter { !it.lowercase }
+        val capitals = entries.filter { !it.lowercase && !it.wordsOnly }
         val lowercase = entries.filter { it.lowercase }
     }
 }
 
 /**
  * One card: an item (a sound, a syllable or a word) and a way of asking about it.
- * Syllables and words use only [CardKind.SeeAndSay] and [CardKind.ListenAndChoose].
+ * Syllables use only [CardKind.SeeAndSay] and [CardKind.ListenAndChoose]; words with a
+ * picture also have [CardKind.ReadAndPick] and [CardKind.Build].
  */
 @Serializable
 data class CardKey(
@@ -256,6 +264,8 @@ data class Progress(
         val main = when (key.kind) {
             CardKind.ListenAndChoose -> CardKind.SeeAndSay
             CardKind.ListenAndChooseLower, CardKind.MatchCase -> CardKind.SeeAndSayLower
+            // Opens the way to writing the word, so it is asked until it holds.
+            CardKind.ReadAndPick -> if (graduated(key)) CardKind.SeeAndSay else return false
             else -> return false
         }
         return solid(CardKey(key.itemId, main), SCAFFOLD_RETIRES_AFTER_DAYS)
@@ -340,16 +350,21 @@ data class Progress(
         // The second card opens once the first has left its learning steps (two successes):
         // "voir et dire" once the child picks a sound or syllable out by ear reliably
         // (capitals and lower case), "écouter et choisir" once a word is read reliably.
-        // Recognising comes before saying.
+        // Recognising comes before saying. A word read reliably is then read alone, by
+        // picking its picture, and once that holds, written from its sounds.
         val isWord = key.itemId.startsWith(Words.PREFIX)
+        val word = if (isWord) Words.find(key.itemId) else null
         val opens = when (key.kind) {
-            CardKind.ListenAndChoose -> if (isWord) null else CardKey(key.itemId, CardKind.SeeAndSay)
-            CardKind.SeeAndSay -> if (isWord) CardKey(key.itemId, CardKind.ListenAndChoose) else null
-            CardKind.ListenAndChooseLower -> CardKey(key.itemId, CardKind.SeeAndSayLower)
-            else -> null
-        }
-        if (opens != null && updated.memory.state != CardState.Learning && next.card(opens) == null) {
-            next = next.copy(cards = next.cards + (opens.id to CardProgress(opens, Memory(due = at))))
+            CardKind.ListenAndChoose -> if (isWord) emptyList() else listOf(CardKind.SeeAndSay)
+            CardKind.SeeAndSay -> if (isWord) listOfNotNull(CardKind.ListenAndChoose, CardKind.ReadAndPick.takeIf { word?.pictureAfterReading != null }) else emptyList()
+            CardKind.ListenAndChooseLower -> listOf(CardKind.SeeAndSayLower)
+            CardKind.ReadAndPick -> listOfNotNull(CardKind.Build.takeIf { word?.buildable == true })
+            else -> emptyList()
+        }.map { CardKey(key.itemId, it) }
+        if (updated.memory.state != CardState.Learning) {
+            for (card in opens) {
+                if (next.card(card) == null) next = next.copy(cards = next.cards + (card.id to CardProgress(card, Memory(due = at))))
+            }
         }
         return next
     }

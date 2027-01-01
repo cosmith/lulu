@@ -11,6 +11,7 @@ import com.cosmith.lulu.AppContainer
 import com.cosmith.lulu.core.content.Anchor
 import com.cosmith.lulu.core.content.Curriculum
 import com.cosmith.lulu.core.content.Item
+import com.cosmith.lulu.core.content.Part
 import com.cosmith.lulu.core.content.Rule
 import com.cosmith.lulu.core.content.Sentence
 import com.cosmith.lulu.core.content.pictureAfterReading
@@ -103,6 +104,16 @@ class SessionViewModel(
     var picture by mutableStateOf<String?>(null)
         private set
 
+    /** "Écrire le mot": how many parts of the word are in place, silent letters included. */
+    var placed by mutableIntStateOf(0)
+        private set
+
+    /** "Écrire le mot": the right tile, lit after two misses on the same sound. */
+    var hintTile by mutableStateOf<String?>(null)
+        private set
+    private var misses = 0
+    private var missesHere = 0
+
     private var streak = 0
 
     /** "Voir et dire": the child asked to hear the sound before answering. */
@@ -148,6 +159,10 @@ class SessionViewModel(
         picture = null
         blendPart = null
         blended = true
+        placed = 0
+        hintTile = null
+        misses = 0
+        missesHere = 0
         when (s) {
             null -> finish()
             is Step.Meet -> {
@@ -191,7 +206,16 @@ class SessionViewModel(
                 }
                 mood = Mood.Listening
             }
-            is Step.MatchCase -> mood = Mood.Listening
+            // Nobody says the word before the child has read it.
+            is Step.MatchCase, is Step.ReadAndPick -> mood = Mood.Listening
+            is Step.Build -> {
+                mood = Mood.Listening
+                placed = s.nextSlot(0) ?: 0
+                launchStep {
+                    delay(450)
+                    playSound(s.item)
+                }
+            }
             is Step.ListenAndChoose -> {
                 mood = Mood.Listening
                 launchStep {
@@ -206,6 +230,10 @@ class SessionViewModel(
     fun onSpeaker() {
         val s = step ?: return
         if (busy) return
+        if (s is Step.ReadAndPick) {
+            soundOut(s.item)
+            return
+        }
         if (s is Step.SeeAndSay) heardSoundFirst = true
         val anchor = (s as? Step.SeeAndSay)?.let { progress.anchorFor(it.key) }
             ?: ((s as? Step.Meet)?.item as? Sound)?.let(Curriculum::anchorAtMeeting)
@@ -261,8 +289,11 @@ class SessionViewModel(
      */
     fun onChoice(choice: Item) {
         val s = step as? Step.Card ?: return
-        if (s is Step.SeeAndSay) return
+        if (s is Step.SeeAndSay || s is Step.Build) return
         if (busy) return
+        // « L… OU… » may still be playing.
+        stepJob?.cancel()
+        blendPart = null
         busy = true
         val correct = choice.id == s.item.id
         val word = s.item.takeIf { it is Word || it is Sentence }
@@ -287,7 +318,67 @@ class SessionViewModel(
                 playSound(s.item)
                 delay(700)
             }
-            finishCard(s.key, Ratings.choice(correct), Judge.Tap)
+            val rating = if (s is Step.ReadAndPick) Ratings.seeAndSay(correct, heardSoundFirst) else Ratings.choice(correct)
+            finishCard(s.key, rating, Judge.Tap)
+        }
+    }
+
+    /** Help on "lire et choisir l'image": the word's sounds one by one, never the word itself. */
+    private fun soundOut(word: Word) {
+        heardSoundFirst = true
+        stepJob?.cancel()
+        launchStep {
+            for ((i, part) in word.parts.withIndex()) {
+                val sound = part.sound ?: continue
+                blendPart = i
+                playSound(sound)
+                delay(150)
+            }
+            blendPart = null
+        }
+    }
+
+    /**
+     * "Écrire le mot": a right tile takes its place and says its sound. A wrong one shakes
+     * and says its own sound, so the child hears the difference, then Lulu says the word again.
+     */
+    fun onTile(tile: Part) {
+        val s = step as? Step.Build ?: return
+        val sound = tile.sound ?: return
+        if (busy) return
+        val expected = s.item.parts.getOrNull(placed) ?: return
+        stepJob?.cancel()
+        if (tile.written(true) == expected.written(true)) {
+            missesHere = 0
+            hintTile = null
+            val next = s.nextSlot(placed + 1)
+            placed = next ?: s.item.parts.size
+            if (next != null) {
+                c.tones.tap()
+                launchStep { playSound(expected.sound ?: sound) }
+                return
+            }
+            busy = true
+            launchStep {
+                playSound(expected.sound ?: sound)
+                delay(150)
+                successFeedback()
+                playSound(s.item)
+                delay(700)
+                finishCard(s.key, Ratings.build(misses), Judge.Tap)
+            }
+        } else {
+            misses++
+            missesHere++
+            shakingChoice = tile.written(true)
+            missFeedback()
+            if (missesHere >= 2) hintTile = expected.written(true)
+            launchStep {
+                delay(250)
+                playSound(sound)
+                delay(300)
+                playSound(s.item)
+            }
         }
     }
 

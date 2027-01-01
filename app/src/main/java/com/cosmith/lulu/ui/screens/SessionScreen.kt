@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -40,9 +41,12 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -53,9 +57,12 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.cosmith.lulu.AppContainer
 import com.cosmith.lulu.core.content.Item
+import com.cosmith.lulu.core.content.Part
 import com.cosmith.lulu.core.content.Sound
 import com.cosmith.lulu.core.content.Rule
 import com.cosmith.lulu.core.content.Syllable
+import com.cosmith.lulu.core.content.Word
+import com.cosmith.lulu.core.content.pictureAfterReading
 import com.cosmith.lulu.core.session.Step
 import com.cosmith.lulu.core.store.Profile
 import com.cosmith.lulu.ui.components.Confetti
@@ -119,7 +126,7 @@ internal fun SessionContent(state: SessionViewModel, mascotColor: Color, look: M
             .onSizeChanged { center = Offset(it.width / 2f, it.height * 0.42f) },
     ) {
         val step = state.step
-        if (step !is Step.ListenAndChoose && step !is Step.MatchCase) {
+        if (step == null || step is Step.Meet || step is Step.SeeAndSay) {
             Hill(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(110.dp))
         }
 
@@ -146,6 +153,10 @@ internal fun SessionContent(state: SessionViewModel, mascotColor: Color, look: M
                     step is Step.MatchCase -> Choices(step.item, step.choices, lowercase = true, state) {
                         CapitalToMatch(step.item, state)
                     }
+                    step is Step.ReadAndPick -> Choices(step.item, step.choices, step.lowercase, state, pictures = true) {
+                        WordToRead(step.item, step.lowercase, state)
+                    }
+                    step is Step.Build -> BuildWord(step, state)
                 }
             }
 
@@ -386,7 +397,14 @@ private fun CapitalToMatch(sound: Sound, state: SessionViewModel) {
 
 /** Pebbles to tap, under a [header]: the speaker, or the capital to match. */
 @Composable
-private fun Choices(target: Item, choices: List<Item>, lowercase: Boolean, state: SessionViewModel, header: @Composable () -> Unit) {
+private fun Choices(
+    target: Item,
+    choices: List<Item>,
+    lowercase: Boolean,
+    state: SessionViewModel,
+    pictures: Boolean = false,
+    header: @Composable () -> Unit,
+) {
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         header()
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
@@ -397,11 +415,11 @@ private fun Choices(target: Item, choices: List<Item>, lowercase: Boolean, state
             val secondRow = choices.drop(2)
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy((-side.value * 0.06f).dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(side * 0.02f)) {
-                    firstRow.forEachIndexed { i, s -> Pebble(s, target, choices, lowercase, state, i, side) }
+                    firstRow.forEachIndexed { i, s -> Pebble(s, target, choices, lowercase, state, i, side, pictures) }
                 }
                 if (secondRow.isNotEmpty()) {
                     Row(horizontalArrangement = Arrangement.spacedBy(side * 0.02f)) {
-                        secondRow.forEachIndexed { i, s -> Pebble(s, target, choices, lowercase, state, i + 2, side) }
+                        secondRow.forEachIndexed { i, s -> Pebble(s, target, choices, lowercase, state, i + 2, side, pictures) }
                     }
                 }
             }
@@ -436,7 +454,16 @@ private fun BigSpeaker(playing: Boolean, soundKey: Int, onClick: () -> Unit) {
 }
 
 @Composable
-private fun Pebble(sound: Item, target: Item, choices: List<Item>, lowercase: Boolean, state: SessionViewModel, index: Int, side: Dp) {
+private fun Pebble(
+    sound: Item,
+    target: Item,
+    choices: List<Item>,
+    lowercase: Boolean,
+    state: SessionViewModel,
+    index: Int,
+    side: Dp,
+    pictures: Boolean,
+) {
     val wrong = sound.id in state.wrongChoices
     val right = state.rightChoice == sound.id
     val dimmed = wrong || (state.rightChoice != null && !right)
@@ -468,7 +495,116 @@ private fun Pebble(sound: Item, target: Item, choices: List<Item>, lowercase: Bo
             .background(fill),
         contentAlignment = Alignment.Center,
     ) {
-        Grapheme(itemText(sound, lowercase, plain = Lulu.Ink), Modifier.fillMaxSize().padding(side * 0.16f), fill = 0.95f)
+        val picture = if (pictures) sound.pictureAfterReading else null
+        if (picture != null) Grapheme(picture, Color.Black, Modifier.fillMaxSize().padding(side * 0.18f), fill = 0.95f)
+        else Grapheme(itemText(sound, lowercase, plain = Lulu.Ink), Modifier.fillMaxSize().padding(side * 0.16f), fill = 0.95f)
+    }
+}
+
+/**
+ * The word to read before picking its picture. Tapping it gives help: its sounds one by
+ * one, each lit in turn, but not the word.
+ */
+@Composable
+private fun WordToRead(word: Word, lowercase: Boolean, state: SessionViewModel) {
+    val lit = state.blendPart
+    val text = buildAnnotatedString {
+        word.parts.forEachIndexed { i, part ->
+            val ink = part.sound?.let { Lulu.ink(it.family) } ?: Lulu.Muted.copy(alpha = 0.5f)
+            withStyle(SpanStyle(color = if (lit == null || lit == i) ink else ink.copy(alpha = 0.3f))) { append(part.written(lowercase)) }
+        }
+    }
+    Box(
+        Modifier.fillMaxWidth().height(170.dp).padding(horizontal = 20.dp).bouncyClick(pressedScale = 0.95f, onClick = state::onSpeaker),
+        contentAlignment = Alignment.Center,
+    ) {
+        Grapheme(text, Modifier.fillMaxSize())
+    }
+}
+
+/**
+ * "Écrire le mot": the picture (tap it to hear the word again), the word's places with
+ * its silent letters already there, and the tiles to tap in order.
+ */
+@Composable
+private fun BuildWord(step: Step.Build, state: SessionViewModel) {
+    val word = step.item
+    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(140.dp).bouncyClick(onClick = state::onSpeaker), contentAlignment = Alignment.Center) {
+            Grapheme(word.picture, Color.Black, Modifier.fillMaxSize(), fill = 0.85f)
+        }
+        Slots(step, state)
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+            val n = step.tiles.size
+            val perRow = if (n <= 4) 2 else if (n <= 6) 3 else 4
+            val rows = (n + perRow - 1) / perRow
+            val side = min(min(maxWidth.value / perRow, maxHeight.value / rows) * 0.94f, 170f).dp
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                step.tiles.withIndex().chunked(perRow).forEach { row ->
+                    Row { row.forEach { (i, tile) -> Tile(tile, step, state, i, side) } }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Slots(step: Step.Build, state: SessionViewModel) {
+    val parts = step.item.parts
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val style = TextStyle(fontFamily = Fredoka, fontWeight = FontWeight.SemiBold, fontSize = 64.sp, lineHeight = 64.sp)
+    BoxWithConstraints(Modifier.fillMaxWidth().height(104.dp).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+        val widths = remember(step) {
+            parts.map { p -> with(density) { measurer.measure(p.written(step.lowercase), style).size.width.toDp().value }.let { if (p.sound == null) it else maxOf(it + 12f, 50f) } }
+        }
+        val gap = 6f
+        val scale = min(1f, (maxWidth.value - gap * (parts.size - 1)) / widths.sum())
+        Row(horizontalArrangement = Arrangement.spacedBy(gap.dp), verticalAlignment = Alignment.CenterVertically) {
+            parts.forEachIndexed { i, part ->
+                val there = part.sound == null || i < state.placed
+                val next = i == state.placed
+                val pop by animateFloatAsState(if (there) 1f else 0f, spring(dampingRatio = 0.45f, stiffness = 380f), label = "slot")
+                Box(
+                    Modifier
+                        .size(width = (widths[i] * scale).dp, height = (84 * scale).dp)
+                        .then(if (part.sound == null) Modifier else Modifier.clip(RoundedCornerShape(14.dp)).background(if (next) Lulu.Mustard.copy(alpha = 0.55f) else Lulu.Sand)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (there) {
+                        Text(
+                            part.written(step.lowercase),
+                            color = part.sound?.let { Lulu.ink(it.family) } ?: Lulu.Muted.copy(alpha = 0.5f),
+                            softWrap = false,
+                            style = style.copy(fontSize = 64.sp * scale, lineHeight = 64.sp * scale),
+                            modifier = Modifier.graphicsLayer { scaleX = pop; scaleY = pop },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Tile(tile: Part, step: Step.Build, state: SessionViewModel, index: Int, side: Dp) {
+    val id = tile.written(true)
+    val hinted = state.hintTile == id
+    val grow by animateFloatAsState(if (hinted) 1.1f else 1f, spring(dampingRatio = 0.35f, stiffness = 300f), label = "tileGrow")
+    val alpha by animateFloatAsState(if (state.hintTile != null && !hinted) 0.4f else 1f, tween(250), label = "tileAlpha")
+    val shake = rememberShake(if (state.shakingChoice == id) state.shakeKey else 0)
+    Box(
+        Modifier
+            .size(side)
+            .padding(3.dp)
+            .offset { IntOffset((shake.value * density).roundToInt(), 0) }
+            .graphicsLayer { scaleX = grow; scaleY = grow; this.alpha = alpha }
+            .bouncyClick(enabled = !state.busy) { state.onTile(tile) }
+            .clip(PebbleShape(id.hashCode() + index))
+            .background(Lulu.pebbles[(index + step.item.id.length) % Lulu.pebbles.size]),
+        contentAlignment = Alignment.Center,
+    ) {
+        Grapheme(tile.written(step.lowercase), Lulu.Ink, Modifier.fillMaxSize().padding(side * 0.14f), fill = 0.95f)
     }
 }
 

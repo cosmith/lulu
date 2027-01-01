@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollToNode
 import com.cosmith.lulu.core.content.Curriculum
+import com.cosmith.lulu.core.content.Part
 import com.cosmith.lulu.core.content.Syllables
 import com.cosmith.lulu.core.content.Words
 import com.cosmith.lulu.core.fsrs.Rating
@@ -157,6 +158,37 @@ class ScreenshotTest {
         val vm = session(listOf(Step.ListenAndChoose(chat, listOf(Words.find("word:chou")!!, chat, Words.find("word:rat")!!), lowercase = true)))
         rule.setContent { LuluTheme { SessionContent(vm, Lulu.Sage, MascotLook.from(6), onExit = {}) } }
         shot("20-mot-ecouter")
+    }
+
+    @Test
+    fun readAndPick() {
+        val loup = Words.find("word:loup")!!
+        val vm = session(listOf(Step.ReadAndPick(loup, listOf(Words.find("word:lune")!!, loup, Words.find("word:chou")!!))))
+        rule.setContent { LuluTheme { SessionContent(vm, Lulu.Sky, MascotLook.from(6), onExit = {}) } }
+        shot("22-lire-et-choisir-image")
+    }
+
+    @Test
+    fun build() {
+        val lapin = Words.find("word:lapin")!!
+        val tiles = listOf("in", "ch", "p", "a", "l", "ou").map { Part(Curriculum[it]) }
+        val vm = session(listOf(Step.Build(lapin, tiles)))
+        rule.setContent { LuluTheme { SessionContent(vm, Lulu.Mustard, MascotLook.from(6), onExit = {}) } }
+        vm.onTile(tiles[4])
+        vm.onTile(tiles[3])
+        rule.mainClock.advanceTimeBy(600)
+        shot("23-ecrire-le-mot")
+    }
+
+    @Test
+    fun buildLong() {
+        val word = Words.find("word:grenouille")!!
+        val tiles = word.parts.filter { it.sound != null } + listOf("on", "ch", "a").map { Part(Curriculum[it]) }
+        val vm = session(listOf(Step.Build(word, tiles)))
+        rule.setContent { LuluTheme { SessionContent(vm, Lulu.Sage, MascotLook.from(6), onExit = {}) } }
+        tiles.take(5).forEach { vm.onTile(it) }
+        rule.mainClock.advanceTimeBy(600)
+        shot("24-ecrire-un-mot-long")
     }
 
     @Test

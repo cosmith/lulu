@@ -431,6 +431,8 @@ private fun kindLabel(item: Item, kind: CardKind) = when (kind) {
     CardKind.MatchCase -> "Majuscule → minuscule"
     CardKind.ListenAndChooseLower -> "Écouter (minuscules)"
     CardKind.SeeAndSayLower -> "Dire (minuscules)"
+    CardKind.ReadAndPick -> "Lire et choisir l'image"
+    CardKind.Build -> "Écrire le mot"
 }
 
 @Composable

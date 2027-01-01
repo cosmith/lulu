@@ -160,6 +160,33 @@ class SessionViewModelTest {
     }
 
     @Test
+    fun aWordIsReadAloneThenWritten() {
+        val profile = Profile("vm-build", "", 0, Instant.now())
+        val loup = Words.find("word:loup")!!
+        val (l, ou) = loup.parts
+        val p = com.cosmith.lulu.core.content.Part(Curriculum["p"])
+        val build = Step.Build(loup, listOf(p, ou, l))
+        val vm = SessionViewModel(c, profile, planned = listOf(Step.ReadAndPick(loup, listOf(Words.find("word:chat")!!, loup)), build, build))
+        settle()
+        vm.onSpeaker() // help: the sounds, one by one
+        vm.onChoice(loup)
+        settle()
+        assertTrue(vm.step is Step.Build)
+        vm.onTile(l)
+        vm.onTile(ou) // the silent P is already there
+        settle()
+        assertEquals(0, vm.placed) // the next card
+        vm.onTile(ou)
+        vm.onTile(p)
+        assertEquals("L", vm.hintTile)
+        vm.onTile(l)
+        vm.onTile(ou)
+        settle()
+        Thread.sleep(300)
+        assertEquals(listOf(Rating.Hard, Rating.Good, Rating.Again), c.store.progress(profile.id).reviews.map { it.rating })
+    }
+
+    @Test
     fun aSyllableIsMetSoundBySound() {
         val profile = Profile("vm-syl", "", 0, Instant.now())
         val fou = Syllables.find("syl:f-ou")!!
